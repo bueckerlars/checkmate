@@ -3,7 +3,7 @@
 @import '@fontsource-variable/geist';
 @import './components/ui/shadcn.css';
 @import '@lichess-org/chessground/assets/chessground.base.css';
-@import '@lichess-org/chessground/assets/chessground.cburnett.css';
+@import './look.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -19,8 +19,8 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
-  --color-board-light: #dfe7ec;
-  --color-board-dark: #6d8ea6;
+  --color-board-light: var(--board-light);
+  --color-board-dark: var(--board-dark);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
   --color-success: var(--success);
@@ -127,9 +127,23 @@
 
 /* The board. Chessground creates these elements. */
 cg-board {
-  /* One picture, because separate squares leave seams between them. */
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23dfe7ec' d='M0 0h8v8H0z'/%3E%3Cpath fill='%236d8ea6' d='M1 0h1v1h-1zM3 0h1v1h-1zM5 0h1v1h-1zM7 0h1v1h-1zM0 1h1v1h-1zM2 1h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM1 2h1v1h-1zM3 2h1v1h-1zM5 2h1v1h-1zM7 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM1 4h1v1h-1zM3 4h1v1h-1zM5 4h1v1h-1zM7 4h1v1h-1zM0 5h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM1 6h1v1h-1zM3 6h1v1h-1zM5 6h1v1h-1zM7 6h1v1h-1zM0 7h1v1h-1zM2 7h1v1h-1zM4 7h1v1h-1zM6 7h1v1h-1z'/%3E%3C/svg%3E")
+  background: var(--board-grain) 0 0 / cover var(--board-light);
+}
+/* One mask, because separate squares leave seams between them. */
+cg-board::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: var(--board-grain) 100% 100% / 130% var(--board-dark);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h1v1h-1zM3 0h1v1h-1zM5 0h1v1h-1zM7 0h1v1h-1zM0 1h1v1h-1zM2 1h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM1 2h1v1h-1zM3 2h1v1h-1zM5 2h1v1h-1zM7 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM1 4h1v1h-1zM3 4h1v1h-1zM5 4h1v1h-1zM7 4h1v1h-1zM0 5h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM1 6h1v1h-1zM3 6h1v1h-1zM5 6h1v1h-1zM7 6h1v1h-1zM0 7h1v1h-1zM2 7h1v1h-1zM4 7h1v1h-1zM6 7h1v1h-1z'/%3E%3C/svg%3E")
     0 0 / 100% 100%;
+}
+/* Not on the small boards, which have too many pieces for it. */
+.manipulable cg-board piece {
+  filter: drop-shadow(0 2px 1.5px rgb(0 0 0 / 38%));
+}
+:is([data-board='night'], [data-board='walnut']) cg-board piece.black {
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 75%));
 }
 /* Chessground rounds its size down, which would leave a gap at the edge. */
 cg-container {
@@ -137,32 +151,42 @@ cg-container {
   height: 100% !important;
 }
 cg-board square.last-move {
-  background-color: rgb(236 197 64 / 45%);
+  background-color: rgb(255 208 40 / 74%);
 }
 cg-board square.selected {
-  background-color: rgb(20 70 110 / 45%);
+  background-color: rgb(255 208 40 / 74%);
 }
 cg-board square.current-premove {
   background-color: rgb(190 60 50 / 50%);
 }
 cg-board square.check {
-  background: radial-gradient(rgb(220 30 30 / 90%) 20%, transparent 75%);
+  background: #e23b30;
 }
 cg-board square.move-dest {
-  background: radial-gradient(rgb(15 45 70 / 45%) 20%, transparent 21%);
+  background: radial-gradient(rgb(0 0 0 / 34%) 20%, transparent 21%);
 }
 cg-board square.premove-dest {
   background: radial-gradient(rgb(190 60 50 / 45%) 20%, transparent 21%);
 }
 cg-board square.oc:is(.move-dest, .premove-dest) {
-  background: radial-gradient(transparent 78%, rgb(15 45 70 / 45%) 79%);
+  background: radial-gradient(transparent 78%, rgb(0 0 0 / 34%) 79%);
 }
 cg-board square:is(.move-dest, .premove-dest):hover {
-  background: rgb(15 45 70 / 30%);
+  background: rgb(0 0 0 / 25%);
 }
 .cg-wrap coords {
-  font: 600 10px var(--font-sans);
-  color: rgb(20 45 65 / 75%);
+  font: 700 clamp(10px, 1vw, 13px) / 1.3 var(--font-sans);
+  opacity: 1;
+}
+/* Each label has the color of the other squares. The corner at the bottom left is always dark. */
+.cg-wrap .ranks:not(.black) coord:nth-child(odd),
+.cg-wrap .ranks.black coord:nth-child(even),
+.cg-wrap .files:not(.black) coord:nth-child(odd),
+.cg-wrap .files.black coord:nth-child(even) {
+  color: var(--board-light);
+}
+.cg-wrap coord {
+  color: var(--board-dark);
 }
 .cg-wrap coords.files {
   bottom: 1px;
@@ -174,4 +198,35 @@ cg-board square:is(.move-dest, .premove-dest):hover {
   flex: 1 1 0;
   padding-right: 3px;
   text-align: right;
+}
+/* From the piece that gives check to the king, once the move has arrived. */
+.check-line {
+  fill: none;
+  stroke: #e23b30;
+  stroke-width: 14;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  opacity: 0;
+  animation: check-line 1.1s 0.3s ease-out;
+}
+@keyframes check-line {
+  0% {
+    opacity: 1;
+    stroke-dashoffset: 1;
+  }
+  35%,
+  75% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .check-line {
+    animation: none;
+  }
 }

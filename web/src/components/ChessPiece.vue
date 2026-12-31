@@ -4,7 +4,7 @@ defineProps<{ piece: 'king' | 'queen' | 'rook' | 'bishop' | 'knight' | 'pawn'; c
 </script>
 
 <template>
-  <!-- The pictures come with Chessground, which makes them an eighth of a board. -->
+  <!-- The pictures are for Chessground, which makes them an eighth of a board. -->
   <span aria-hidden="true" class="cg-wrap shrink-0">
     <component :is="'piece'" :class="[piece, color]" style="width: 100%; height: 100%" />
   </span>
