@@ -34,7 +34,7 @@ Play in minutes or over days, then look at the game together with Stockfish.
 **Stockfish**
 
 - **Play against it** at any strength from 400 to 3190 Elo
-- **Trainer mode**: a badge on the piece judges every move at once, from `!!` to `??`. An evaluation bar shows who is better, arrows show what your opponent threatens, and you can take moves back. Choose what you want to see. These games are not rated.
+- **Trainer mode**: a badge on the piece judges every move at once, from `!!` to `??`. An evaluation bar shows who is better, arrows show what your opponent threatens, and you can take moves back or ask for a hint in three steps: an idea, the piece, the move. Choose what you want to see. These games are not rated.
 - **Analysis without waiting**: the server analyses each game while it is still running and, outside trainer mode, shows nothing until it is over
 - Evaluation bar and graph, the best move as an arrow, inaccuracies, mistakes and blunders, and an accuracy for each side
 - One Elo rating for games against people and against Stockfish, with a graph over time
@@ -76,19 +76,19 @@ Open http://localhost:8080 and create your account.
 
 Everything works without configuration. To change something, set environment variables, or copy [`.env.example`](.env.example) to `.env` next to `compose.yaml`.
 
-| Variable | Default | Description |
-| --- | --- | --- |
-| `CHECKMATE_LISTEN_ADDR` | `:8080` | Address to listen on, as `host:port` |
-| `CHECKMATE_DATABASE_PATH` | `checkmate.db`, in Docker `/data/checkmate.db` | SQLite database file |
-| `CHECKMATE_STOCKFISH_PATH` | `stockfish`, included in Docker | Program for analysis and computer games. Without it, both are missing. |
-| `CHECKMATE_TRUSTED_PROXIES` | none | IP addresses or networks of your reverse proxies, such as `172.16.0.0/12` |
-| `CHECKMATE_URL` | none | Address of the app, such as `https://chess.example.com`, so that a tap on an ntfy message opens the game |
-| `CHECKMATE_NTFY_URL` | `https://ntfy.sh` | ntfy server that sends the messages |
-| `CHECKMATE_NTFY_TOKEN` | none | Access token for that server |
-| `CHECKMATE_SESSION_LIFETIME` | `720h` | How long a login stays valid |
-| `CHECKMATE_SESSION_COOKIE_SECURE` | `auto` | Send the session cookie over HTTPS only: `auto`, `always` or `never` |
-| `CHECKMATE_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. `debug` also logs every API request. |
-| `CHECKMATE_LOG_FORMAT` | `text` | `text` or `json` |
+| Variable                          | Default                                        | Description                                                                                              |
+| --------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `CHECKMATE_LISTEN_ADDR`           | `:8080`                                        | Address to listen on, as `host:port`                                                                     |
+| `CHECKMATE_DATABASE_PATH`         | `checkmate.db`, in Docker `/data/checkmate.db` | SQLite database file                                                                                     |
+| `CHECKMATE_STOCKFISH_PATH`        | `stockfish`, included in Docker                | Program for analysis and computer games. Without it, both are missing.                                   |
+| `CHECKMATE_TRUSTED_PROXIES`       | none                                           | IP addresses or networks of your reverse proxies, such as `172.16.0.0/12`                                |
+| `CHECKMATE_URL`                   | none                                           | Address of the app, such as `https://chess.example.com`, so that a tap on an ntfy message opens the game |
+| `CHECKMATE_NTFY_URL`              | `https://ntfy.sh`                              | ntfy server that sends the messages                                                                      |
+| `CHECKMATE_NTFY_TOKEN`            | none                                           | Access token for that server                                                                             |
+| `CHECKMATE_SESSION_LIFETIME`      | `720h`                                         | How long a login stays valid                                                                             |
+| `CHECKMATE_SESSION_COOKIE_SECURE` | `auto`                                         | Send the session cookie over HTTPS only: `auto`, `always` or `never`                                     |
+| `CHECKMATE_LOG_LEVEL`             | `info`                                         | `debug`, `info`, `warn` or `error`. `debug` also logs every API request.                                 |
+| `CHECKMATE_LOG_FORMAT`            | `text`                                         | `text` or `json`                                                                                         |
 
 The app refuses to start with an invalid value and names each one. Registration, invites and roles are in the settings of the app.
 
@@ -175,14 +175,14 @@ The server is the only one that decides whether a move is legal and whose time i
 
 You need Go 1.27, Node 26, pnpm and [Stockfish](https://stockfishchess.org/download/) in your `PATH` or in `CHECKMATE_STOCKFISH_PATH`.
 
-| Command | |
-| --- | --- |
-| `make dev` | API on :8080 and the frontend with hot reload on :5173 |
-| `make lint` | Code style, types and architecture rules |
-| `make format` | Format everything |
-| `make test` | Backend tests against a real SQLite database and Stockfish |
-| `make e2e` | Browser tests on desktop and mobile, each with its own server and database |
-| `make build` | Single binary with the frontend embedded |
+| Command       |                                                                            |
+| ------------- | -------------------------------------------------------------------------- |
+| `make dev`    | API on :8080 and the frontend with hot reload on :5173                     |
+| `make lint`   | Code style, types and architecture rules                                   |
+| `make format` | Format everything                                                          |
+| `make test`   | Backend tests against a real SQLite database and Stockfish                 |
+| `make e2e`    | Browser tests on desktop and mobile, each with its own server and database |
+| `make build`  | Single binary with the frontend embedded                                   |
 
 Run `pnpm exec playwright install chromium` in `web/` once before the first `make e2e`.
 

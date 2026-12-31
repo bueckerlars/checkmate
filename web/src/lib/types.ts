@@ -153,3 +153,25 @@ export interface Analysis {
   white: number
   black: number
 }
+
+/** What the trainer tells about the next move. */
+export interface Hint {
+  about:
+    | 'mate'
+    | 'mate_soon'
+    | 'escape'
+    | 'promote'
+    | 'capture'
+    | 'sacrifice'
+    | 'danger'
+    | 'castle'
+    | 'check'
+    | 'attack'
+    | 'trade'
+    | 'develop'
+    | 'pawn'
+    | 'improve'
+  /** The square of the piece to move; empty at first. */
+  from: string
+  move: string
+}

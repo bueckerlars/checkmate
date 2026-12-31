@@ -139,6 +139,12 @@ func getAnalysis(c *request) (any, error) {
 	}, nil
 }
 
+func getHint(c *request) (any, error) {
+	level, _ := strconv.Atoi(c.r.URL.Query().Get("level")) // the least if it is missing
+	v, err := c.app.Hint(c.r.Context(), c.actor, c.pathID(), level)
+	return map[string]any{"about": v.About, "from": v.From, "move": v.Move}, err
+}
+
 func getPGN(c *request) (any, error) {
 	pgn, err := c.app.PGN(c.r.Context(), c.actor, c.pathID())
 	return map[string]string{"pgn": pgn}, err

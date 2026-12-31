@@ -82,6 +82,7 @@ func New(a *app.App, secret []byte, config Config, frontend http.Handler) http.H
 	authed("POST /api/games/{id}/rematch", rematch)
 	authed("POST /api/games/{id}/messages", say)
 	authed("GET /api/games/{id}/analysis", getAnalysis)
+	authed("GET /api/games/{id}/hint", getHint)
 	authed("GET /api/games/{id}/pgn", getPGN)
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

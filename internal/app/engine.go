@@ -197,3 +197,48 @@ func (a *App) Analysis(ctx context.Context, actor Actor, id int64) (AnalysisView
 		return
 	})
 }
+
+// HintView tells more with each level: what to look for, the piece to move, the move.
+type HintView struct {
+	About domain.Hint
+	From  string // square, from level 2 on
+	Move  string // from level 3 on
+}
+
+// Hint helps with the next move. Only the trainer does that.
+func (a *App) Hint(ctx context.Context, actor Actor, id int64, level int) (HintView, error) {
+	return view(ctx, a, func(tx Tx) (v HintView, err error) {
+		g, err := tx.Game(id)
+		if err != nil {
+			return
+		}
+		switch color := g.ColorOf(actor.UserID); {
+		case color == "":
+			return v, domain.ErrNotFound
+		case !g.Running():
+			return v, domain.ErrGameOver
+		case !g.Trainer:
+			return v, domain.ErrNoHint
+		case color != g.Turn():
+			return v, domain.ErrNotYourTurn
+		}
+		evaluations, err := tx.Evaluations(id)
+		if err != nil {
+			return
+		}
+		if len(evaluations) <= len(g.Moves) {
+			return v, domain.ErrNoHint // still thinking
+		}
+		e := evaluations[len(g.Moves)]
+		if v.About, err = domain.HintFor(g.Moves, e); err != nil {
+			return
+		}
+		if level >= 2 {
+			v.From = e.Best[:2]
+		}
+		if level >= 3 {
+			v.Move = e.Best
+		}
+		return
+	})
+}

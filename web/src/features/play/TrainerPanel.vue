@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Settings2 } from '@lucide/vue'
+import { Lightbulb, Settings2 } from '@lucide/vue'
 import type { Move } from 'chess.js'
 import { computed } from 'vue'
 import { Button } from '@/components/ui/button'
@@ -11,11 +11,20 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { evaluationText, moveLabel, sanOf, type Position } from '@/lib/chess'
 import { t } from '@/lib/i18n'
-import type { Analysis, Color } from '@/lib/types'
+import type { Analysis, Color, Hint } from '@/lib/types'
 import MarkIcon from './MarkIcon.vue'
 import { options, shown } from './trainer'
 
-const props = defineProps<{ side: Color; analysis?: Analysis; positions: Position[]; ply: number; threats: Move[] }>()
+const props = defineProps<{
+  side: Color
+  analysis?: Analysis
+  positions: Position[]
+  ply: number
+  threats: Move[]
+  tip?: Hint
+  canAsk: boolean
+}>()
+defineEmits<{ ask: [] }>()
 
 /** My last move up to the position on the board. */
 const mine = computed(() => {
@@ -76,6 +85,14 @@ const verdict = computed(() => {
       <p v-if="shown.threats" class="min-h-5">
         {{ threats.length ? t('threat', threats.map((m) => m.san).join(', ')) : '' }}
       </p>
+      <p v-if="tip" class="mt-2 border-t pt-2">
+        {{ t(`tip_${tip.about}`) }}
+        <span v-if="tip.move" class="font-medium">{{ t('tipMove', sanOf(positions[ply]!.fen, tip.move)) }}</span>
+        <span v-else-if="tip.from" class="font-medium">{{ t('tipFrom', tip.from) }}</span>
+      </p>
     </div>
+    <Button v-if="!tip?.move" variant="outline" size="sm" class="mt-2" :disabled="!canAsk" @click="$emit('ask')"
+      ><Lightbulb /> {{ t(!tip ? 'tip' : tip.from ? 'showMove' : 'showPiece') }}</Button
+    >
   </section>
 </template>

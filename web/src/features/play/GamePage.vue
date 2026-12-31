@@ -29,7 +29,7 @@ import {
 import { errorText, t } from '@/lib/i18n'
 import { playMove, sound } from '@/lib/sound'
 import { threatsOf } from '@/lib/threats'
-import type { Game } from '@/lib/types'
+import type { Game, Hint } from '@/lib/types'
 import AnalysisPanel from './AnalysisPanel.vue'
 import GameChat from './GameChat.vue'
 import { markShape } from './marks'
@@ -161,9 +161,34 @@ const badge = computed<DrawShape[]>(() => {
 const threats = computed(() =>
   training.value && shown.value.threats && game.value!.me ? threatsOf(other(game.value!.me), position.value.fen) : [],
 )
+/** Help with the next move, a little more each time I ask. */
+const tip = ref<Hint>()
+watch(moves, () => (tip.value = undefined))
+const canAsk = computed(
+  () =>
+    training.value &&
+    myTurn(game.value!) &&
+    ply.value === last.value &&
+    moves.value.length === game.value!.moves.length &&
+    (analysis.value?.evaluations.length ?? 0) > last.value, // the engine has looked at the position
+)
+const [asking, ask] = useBusy(async () => {
+  const asked = moves.value
+  const level = !tip.value ? 1 : tip.value.from ? 3 : 2
+  const answer = await api<Hint>('GET', `/games/${id}/hint?level=${level}`)
+  if (asked === moves.value) tip.value = answer
+})
 const hints = computed<DrawShape[]>(() => {
-  if (training.value && ply.value === last.value)
-    return [...threats.value.map((m) => ({ orig: m.from, dest: m.to, brush: 'red' })), ...badge.value]
+  if (training.value && ply.value === last.value) {
+    const { from, move } = tip.value ?? { from: '', move: '' }
+    return [
+      ...threats.value.map((m) => ({ orig: m.from, dest: m.to, brush: 'red' })),
+      ...(from
+        ? [{ orig: from as Key, dest: (move.slice(2, 4) || undefined) as Key | undefined, brush: 'green' }]
+        : []),
+      ...badge.value,
+    ]
+  }
   const best = analysis.value?.evaluations[ply.value]?.best
   if (!best || !(training.value ? shown.value.better : showBest.value)) return badge.value
   return [{ orig: best.slice(0, 2) as Key, dest: best.slice(2, 4) as Key, brush: 'blue' }, ...badge.value]
@@ -370,6 +395,9 @@ const say = (text: string) => act('POST', '/messages', { text, ply: ply.value })
         :positions="positions"
         :ply="ply"
         :threats="threats"
+        :tip="ply === last ? tip : undefined"
+        :can-ask="canAsk && !asking"
+        @ask="ask"
       />
       <MoveList
         v-model:ply="ply"

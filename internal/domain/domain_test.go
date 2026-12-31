@@ -214,6 +214,36 @@ func TestAnalyse(t *testing.T) {
 	}
 }
 
+func TestHintFor(t *testing.T) {
+	for _, c := range []struct {
+		moves, best string
+		mate        int
+		want        Hint
+	}{
+		{"f2f3 e7e5 g2g4", "d8h4", -1, HintMate},
+		{"f2f3 e7e5", "g2g4", -1, HintPawn}, // the mate of the other side
+		{"e2e4 e7e5", "g1f3", 3, HintMateSoon},
+		{"e2e4 f7f6 d1h5", "g7g6", 0, HintEscape},
+		{"e2e4 d7d5", "e4d5", 0, HintTrade}, // the queen takes back
+		{"e2e4 e7e5 g1f3 d7d6 f3e5 a7a6", "e5f3", 0, HintDanger},
+		{"e2e4 e7e5 g1f3 a7a6", "f3e5", 0, HintCapture},
+		{"e2e4 e7e5 g1f3 d7d6", "f3e5", 0, HintSacrifice},
+		{"e2e4 e7e5 g1f3 b8c6 f1c4 f8c5", "e1g1", 0, HintCastle},
+		{"e2e4 d7d6 a2a3 a7a6", "f1b5", 0, HintSacrifice},
+		{"e2e4 d7d6 a2a3 h7h6", "f1b5", 0, HintCheck},
+		{"e2e4 e7e5", "g1f3", 0, HintAttack},
+		{"", "g1f3", 0, HintDevelop},
+		{"", "e2e4", 0, HintPawn},
+		{"g1f3 g8f6 h1g1 a7a6", "g1h1", 0, HintImprove},
+		{"a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 h7h6", "b7a8n", 0, HintPromote},
+	} {
+		got, err := HintFor(strings.Fields(c.moves), Evaluation{Best: c.best, Mate: c.mate})
+		if err != nil || got != c.want {
+			t.Errorf("%s, then %s: %q, %v, want %q", c.moves, c.best, got, err, c.want)
+		}
+	}
+}
+
 func TestPGN(t *testing.T) {
 	g := newGame(Control{Initial: 300, Increment: 3})
 	g.mustPlay(t, start, "f2f3 e7e5 g2g4 d8h4")

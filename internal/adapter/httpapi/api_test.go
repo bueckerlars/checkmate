@@ -363,6 +363,12 @@ func TestTrainer(t *testing.T) {
 	if e := evaluated(1); best(e[0]) != "" {
 		t.Errorf("tells what to play: %v", e)
 	}
+	for level, want := range []string{"map[about:develop from: move:]", "map[about:develop from:b1 move:]", "map[about:develop from:b1 move:b1a3]"} {
+		h := anna.call(200, "GET", fmt.Sprintf("%s/hint?level=%d", game, level+1), nil)
+		if got := fmt.Sprint(h); got != want {
+			t.Errorf("hint %d: %s, want %s", level+1, got, want)
+		}
+	}
 	anna.call(200, "POST", game+"/moves", obj{"move": "e2e4", "ply": 0})
 	if e := evaluated(3); best(e[0]) == "" || best(e[2]) != "" {
 		t.Errorf("got %v", e)
@@ -387,6 +393,7 @@ func TestTrainer(t *testing.T) {
 	normal := fmt.Sprintf("/games/%v", anna.call(200, "POST", "/games", obj{"elo": 1500})["game"])
 	anna.call(409, "GET", normal+"/analysis", nil)
 	anna.call(409, "POST", normal+"/takeback", nil)
+	anna.call(409, "GET", normal+"/hint?level=3", nil)
 }
 
 func TestDeletedUserLosesRunningGames(t *testing.T) {
