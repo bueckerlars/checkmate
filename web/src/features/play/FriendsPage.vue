@@ -18,7 +18,6 @@ import { t } from '@/lib/i18n'
 import { lobby } from '@/lib/live'
 import { session } from '@/lib/session'
 import type { Friend } from '@/lib/types'
-import NewGameDialog from './NewGameDialog.vue'
 
 const friends = computed(() => lobby.value?.friends.filter((f) => f.state === 'friend') ?? [])
 const requests = computed(() => lobby.value?.friends.filter((f) => f.state !== 'friend') ?? [])
@@ -40,13 +39,8 @@ const [busy, answer] = useBusy((f: Friend, accept: boolean) =>
   accept ? api('POST', `/friends/${f.id}/accept`) : api('DELETE', `/friends/${f.id}`),
 )
 
-const challenging = ref(false)
 const removing = ref(false)
 const target = ref<Friend>()
-function challenge(f: Friend) {
-  target.value = f
-  challenging.value = true
-}
 function askToRemove(f: Friend) {
   target.value = f
   removing.value = true
@@ -123,8 +117,10 @@ function askToRemove(f: Friend) {
             >
             <p class="text-sm text-muted-foreground tabular-nums">{{ t('rating') }} {{ f.rating }}</p>
           </div>
-          <Button variant="outline" class="max-sm:px-3" @click="challenge(f)"
-            ><Swords /> <span class="max-sm:sr-only">{{ t('challenge') }}</span></Button
+          <Button as-child variant="outline" class="max-sm:px-3"
+            ><RouterLink :to="`/games/new/${f.id}`"
+              ><Swords /> <span class="max-sm:sr-only">{{ t('challenge') }}</span></RouterLink
+            ></Button
           >
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
@@ -145,7 +141,6 @@ function askToRemove(f: Friend) {
       </ul>
     </section>
   </div>
-  <NewGameDialog v-model:open="challenging" :friend="target?.id" />
   <ConfirmDialog
     v-model:open="removing"
     :title="`${t('removeFriend')}: ${target?.username}`"

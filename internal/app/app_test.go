@@ -92,10 +92,14 @@ func newWorld(t *testing.T) *world {
 	invite, err := w.CreateInvite(t.Context(), w.anna)
 	expect(t, err, nil)
 	w.bob = w.register(t, "bob", invite)
-	expect(t, w.AddFriend(t.Context(), w.anna, "bob"), nil)
-	expect(t, w.AcceptFriend(t.Context(), w.bob, w.anna.UserID), nil)
 	_, err = w.EnableNtfy(t.Context(), w.bob, "en")
 	expect(t, err, nil)
+	expect(t, w.AddFriend(t.Context(), w.anna, "bob"), nil)
+	// Sent in the background, so it would turn up later among the messages under test.
+	if m := w.inbox.next(t); m.Kind != domain.NoteFriend {
+		t.Fatalf("%+v", m)
+	}
+	expect(t, w.AcceptFriend(t.Context(), w.bob, w.anna.UserID), nil)
 	return w
 }
 

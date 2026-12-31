@@ -21,10 +21,10 @@ test('two friends play a game from the challenge to the analysis', async ({
   const { other } = await friends(page, browser, baseURL, contextOptions)
 
   await page.goto('/')
-  await page.getByRole('button', { name: 'Play a friend' }).click()
+  await page.getByRole('link', { name: 'Play a friend' }).click()
   await expect(page.getByRole('radio', { name: 'ben 1200' })).toBeChecked()
   await page.getByText('5+0', { exact: true }).click()
-  await page.getByText('White', { exact: true }).click()
+  await page.getByRole('group', { name: 'Your color' }).getByText('White').click()
   await page.getByRole('button', { name: 'Challenge ben' }).click()
   await expect(page.getByText('Waiting for ben')).toBeVisible()
 
@@ -132,12 +132,12 @@ test('the review explains good moves and mistakes', async ({ page, browser, base
 
 test('plays against Stockfish', async ({ page }) => {
   await register(page, 'anna')
-  await page.getByRole('button', { name: 'Play Stockfish' }).click()
+  await page.getByRole('link', { name: 'Play Stockfish' }).click()
   await page.getByRole('slider', { name: 'Strength' }).fill('800')
   await expect(page.getByText('Casual player')).toBeVisible()
   await expect(page.getByText('the strength is an estimate')).toBeVisible()
   await page.getByText('No limit', { exact: true }).click()
-  await page.getByText('White', { exact: true }).click()
+  await page.getByRole('group', { name: 'Your color' }).getByText('White').click()
   await page.getByRole('button', { name: 'Start game' }).click()
 
   await page.getByLabel('Enter a move').fill('e5')
@@ -161,6 +161,36 @@ test('plays against Stockfish', async ({ page }) => {
   await expect(page).toHaveURL(/\/games\/2$/)
 })
 
+test('a new game is set up next to its board', async ({ page, browser, baseURL }) => {
+  const { other } = await friends(page, browser, baseURL)
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Play a friend' }).click()
+  await expect(page).toHaveURL('/games/new/friend')
+  await page.getByText('3+2', { exact: true }).click()
+  await expect(page.getByRole('timer')).toHaveText(['3:00', '3:00'])
+  await page.getByRole('group', { name: 'Your color' }).getByText('Black').click()
+  await expect(page.locator('main .orientation-black')).toBeVisible()
+  await page.getByText('No limit', { exact: true }).click()
+  await expect(page.getByRole('timer')).toHaveCount(0)
+
+  // Taken back, refused and accepted.
+  const send = page.getByRole('button', { name: 'Challenge ben' })
+  await send.click()
+  await page.getByRole('button', { name: 'Take back' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await send.click()
+  await expect(page.getByText('Waiting for ben')).toBeVisible()
+  await other.goto('/')
+  await other.getByRole('button', { name: 'Decline' }).click()
+  await expect(page.getByRole('alert')).toHaveText('The challenge was not accepted.')
+  await send.click()
+  await other.getByRole('button', { name: 'Accept' }).click()
+  await expect(page).toHaveURL(/\/games\/1$/)
+  await expect(page.getByText('ben to move')).toBeVisible() // White begins
+  await page.goBack()
+  await expect(page).toHaveURL('/')
+})
+
 test('finds one of many friends', async ({ page, browser, baseURL }) => {
   const { otherId } = await friends(page, browser, baseURL)
   await page.route('**/api/lobby', async (route) => {
@@ -170,24 +200,25 @@ test('finds one of many friends', async ({ page, browser, baseURL }) => {
     await route.fulfill({ response, json: { ...lobby, friends: [...more, ...lobby.friends] } })
   })
   await page.goto('/friends')
-  await page.getByRole('listitem').filter({ hasText: 'ben' }).getByRole('button', { name: 'Challenge' }).click()
-  await expect(page.getByRole('radio', { name: 'ben 1200' })).toBeFocused() // at the top, no matter how long the list is
+  await page.getByRole('listitem').filter({ hasText: 'ben' }).getByRole('link', { name: 'Challenge' }).click()
+  await expect(page.getByRole('radio', { name: 'ben 1200' })).toBeChecked()
+  await expect(page.getByRole('group', { name: 'Opponent' }).getByRole('radio').first()).toBeChecked() // at the top, no matter how long the list is
   await page.getByRole('searchbox', { name: 'Search friends' }).fill('FRIEND2')
   await expect(page.getByRole('radio', { name: 'ben 1200' })).toHaveCount(0)
   await page.getByRole('searchbox', { name: 'Search friends' }).press('Enter')
   await page.getByRole('button', { name: 'Challenge ben' }).click()
-  await expect(page.getByText('Challenge sent to ben')).toBeVisible()
+  await expect(page.getByText('Waiting for ben')).toBeVisible()
   const { challenges } = await api(page, 'GET', '/lobby')
   expect(challenges.map((c: { to: number }) => c.to)).toEqual([otherId])
 })
 
 test('the trainer judges every move during the game', async ({ page }) => {
   await register(page, 'anna')
-  await page.getByRole('button', { name: 'Practice with the trainer' }).click()
-  await expect(page.getByRole('radio', { name: /^Trainer/ })).toBeChecked()
+  await page.getByRole('link', { name: 'Practice with the trainer' }).click()
+  await expect(page.getByRole('heading', { name: 'Practice with the trainer' })).toBeVisible()
   await expect(page.getByRole('switch', { name: 'Rated' })).toBeDisabled()
   await page.getByText('No limit', { exact: true }).click()
-  await page.getByText('White', { exact: true }).click()
+  await page.getByRole('group', { name: 'Your color' }).getByText('White').click()
   await page.getByRole('button', { name: 'Start training' }).click()
 
   const trainer = page.getByRole('region', { name: 'Trainer mode' })

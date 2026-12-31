@@ -26,7 +26,13 @@ const waiting = computed(() => {
   }
 })
 const links = computed(() => [
-  { to: '/', icon: ChessKnight, label: t('play'), active: route.path === '/', count: waiting.value.play },
+  {
+    to: '/',
+    icon: ChessKnight,
+    label: t('play'),
+    active: /^\/($|games\/new)/.test(route.path),
+    count: waiting.value.play,
+  },
   { to: '/games', icon: History, label: t('games'), active: route.path === '/games', count: 0 },
   {
     to: '/friends',
@@ -43,6 +49,8 @@ followChanges()
 watch(startedGame, (id) => {
   const path = `/games/${id}`
   if (route.path === path) return
+  // Going back should not lead to the settings of a game that has started.
+  if (route.path.startsWith('/games/new')) return router.replace(path)
   if (!lobby.value?.games.some((g) => g.id === openGame.value)) return router.push(path)
   toast(t('gameStarted'), { action: { label: t('openGame'), onClick: () => router.push(path) }, duration: 30_000 })
 })

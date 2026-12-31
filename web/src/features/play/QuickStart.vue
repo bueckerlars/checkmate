@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import PlayerAvatar from '@/components/PlayerAvatar.vue'
+import { useBusy } from '@/lib/busy'
 import { t } from '@/lib/i18n'
 import { session } from '@/lib/session'
 import ChessPiece from '@/components/ChessPiece.vue'
-import { friendName, friends, lastSetup, setupText, useNewGame } from './newGame'
+import { friendName, friends, lastSetup, type Setup, setupText, startGame } from './newGame'
 
 /** `calm` if nothing on the page is more urgent than a new game. */
 const props = defineProps<{ calm: boolean }>()
-const emit = defineEmits<{ open: [kind: 'friend' | 'engine' | 'trainer'] }>()
 
 const last = computed(() => {
   const setup = lastSetup.value
@@ -19,7 +20,12 @@ const lastText = computed(() => {
   const { rated, color } = last.value!
   return [t('likeLast'), t(rated ? 'rated' : 'unrated'), color ? t('youPlay', t(color)) : t('randomColor')].join(', ')
 })
-const [busy, start] = useNewGame()
+const router = useRouter()
+const [busy, start] = useBusy(async (setup: Setup) => {
+  const game = await startGame(setup)
+  if (game) await router.push(`/games/${game}`)
+  else toast.success(t('challengeSent', friendName(setup.opponent)))
+})
 
 /** The most important one first. */
 const entries = computed(() => {
@@ -57,17 +63,15 @@ const lead = computed(() => props.calm && !last.value)
           <span class="mt-0.5 block text-sm" :class="!calm && 'text-muted-foreground'">{{ lastText }}</span>
         </span>
       </button>
-      <component
-        :is="e.kind === 'friend' && !friends.length ? RouterLink : 'button'"
+      <RouterLink
         v-for="(e, i) in entries"
         :key="e.kind"
-        v-bind="e.kind === 'friend' && !friends.length ? { to: '/friends' } : { type: 'button' }"
+        :to="e.kind === 'friend' && !friends.length ? '/friends' : `/games/new/${e.kind}`"
         class="flex min-w-0 items-center gap-4 rounded-lg p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         :class="[
           i ? '' : '@xl:col-span-2',
           !i && lead ? 'bg-primary text-primary-foreground hover:bg-primary/85' : 'bg-card hover:bg-accent',
         ]"
-        @click="(e.kind !== 'friend' || friends.length) && emit('open', e.kind)"
       >
         <ChessPiece
           :piece="e.piece"
@@ -79,7 +83,7 @@ const lead = computed(() => props.calm && !last.value)
           <span class="block font-semibold" :class="!i && 'text-lg tracking-tight'">{{ e.title }}</span>
           <span class="mt-0.5 block text-sm" :class="(i > 0 || !lead) && 'text-muted-foreground'">{{ e.text }}</span>
         </span>
-      </component>
+      </RouterLink>
     </div>
   </div>
 </template>

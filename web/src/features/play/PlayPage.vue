@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 import ChessBoard from '@/components/ChessBoard.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
@@ -14,17 +14,10 @@ import { lobby } from '@/lib/live'
 import { session } from '@/lib/session'
 import type { Challenge } from '@/lib/types'
 import GameCard from './GameCard.vue'
-import NewGameDialog from './NewGameDialog.vue'
 import QuickStart from './QuickStart.vue'
 import { friends } from './newGame'
 
 const router = useRouter()
-const creating = ref(false)
-const kind = ref<'friend' | 'engine' | 'trainer'>()
-function create(what?: typeof kind.value) {
-  kind.value = what
-  creating.value = true
-}
 
 const incoming = (c: Challenge) => c.to === session.user?.id
 /** First what waits for me, then what waits for others. */
@@ -58,7 +51,9 @@ function details(c: Challenge) {
 <template>
   <PageHeader :title="t('play')">
     <!-- Wide screens always show the quick start. -->
-    <Button v-if="lobby && !empty" variant="outline" class="lg:hidden" @click="create()">{{ t('newGame') }}</Button>
+    <Button v-if="lobby && !empty" as-child variant="outline" class="lg:hidden"
+      ><RouterLink to="/games/new">{{ t('newGame') }}</RouterLink></Button
+    >
   </PageHeader>
   <PageSkeleton v-if="!lobby" :rows="2" />
   <div
@@ -83,7 +78,7 @@ function details(c: Challenge) {
             {{ friends.length ? t('noGames') : session.engine ? t('firstRunText') : '' }}
           </p>
         </template>
-        <QuickStart :class="empty && 'mt-5'" :calm="calm" @open="create" />
+        <QuickStart :class="empty && 'mt-5'" :calm="calm" />
       </section>
       <section v-if="g.games.length || g.challenges.length" class="min-w-0 lg:col-start-1">
         <h2 class="mb-3 text-lg font-semibold tracking-tight">{{ t(g.mine ? 'waitsForMe' : 'waitsForOthers') }}</h2>
@@ -122,5 +117,4 @@ function details(c: Challenge) {
       </section>
     </template>
   </div>
-  <NewGameDialog v-model:open="creating" :kind="kind" />
 </template>

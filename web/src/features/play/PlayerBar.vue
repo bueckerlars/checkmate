@@ -17,6 +17,8 @@ const props = defineProps<{
   captured: Piece[]
   /** Pawns ahead. */
   lead: number
+  /** Nobody knows yet who gets which color. */
+  undecided?: boolean
 }>()
 const player = computed(() => props.game[props.side])
 const name = computed(() => playerName(props.game, player.value))
@@ -68,7 +70,9 @@ const capturedText = computed(() =>
         >
       </p>
       <div class="flex h-5 items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
-        <span class="shrink-0" :class="{ 'sr-only': player.id && !player.deleted }">{{ t(side) }}</span>
+        <span class="shrink-0" :class="{ 'sr-only': player.id && !player.deleted }">{{
+          t(undecided ? 'randomColor' : side)
+        }}</span>
         <span v-if="player.id && !player.deleted" class="shrink-0"
           >{{ player.rating }} <template v-if="change">({{ change }})</template></span
         >

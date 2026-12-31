@@ -1,9 +1,6 @@
 import { StorageSerializers, useLocalStorage } from '@vueuse/core'
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
-import { toast } from 'vue-sonner'
 import { api } from '@/lib/api'
-import { useBusy } from '@/lib/busy'
 import { controlText } from '@/lib/chess'
 import { t } from '@/lib/i18n'
 import { lobby } from '@/lib/live'
@@ -29,17 +26,11 @@ export function setupText(s: Setup) {
   return `${who}, ${controlText(s)}`
 }
 
-/** `started` runs before the game opens. */
-export function useNewGame(started?: () => void) {
-  const router = useRouter()
-  return useBusy(async ({ opponent, elo, trainer, ...settings }: Setup) => {
-    const name = friendName(opponent)
-    const answer = opponent
-      ? await api('POST', '/challenges', { user: opponent, ...settings })
-      : await api<{ game: number }>('POST', '/games', { elo, trainer, ...settings })
-    lastSetup.value = { opponent, elo, trainer, ...settings }
-    started?.()
-    if (opponent) toast.success(t('challengeSent', name))
-    else await router.push(`/games/${answer!.game}`)
-  })
+/** Starts a game against Stockfish and returns its id, or sends a challenge. */
+export async function startGame({ opponent, elo, trainer, ...settings }: Setup) {
+  const answer = opponent
+    ? await api('POST', '/challenges', { user: opponent, ...settings })
+    : await api<{ game: number }>('POST', '/games', { elo, trainer, ...settings })
+  lastSetup.value = { opponent, elo, trainer, ...settings }
+  return (answer as { game: number } | undefined | null)?.game
 }
