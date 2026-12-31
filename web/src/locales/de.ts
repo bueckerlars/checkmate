@@ -271,7 +271,6 @@ export const de: Messages = {
   // profile
   noRatings: 'Die Linie beginnt mit der ersten gewerteten Partie.',
   moveCount: (n: number) => (n === 1 ? '1 Zug' : `${n} Züge`),
-  byAbsence: 'nach 14 Tagen ohne Zug',
   rating: 'Wertung',
   ratingHistory: 'Wertungsverlauf',
   ratingAfter: (rating: number, date: string) => `${rating} am ${date}`,
@@ -327,7 +326,7 @@ export const de: Messages = {
   by_checkmate: 'durch Schachmatt',
   by_resignation: 'durch Aufgabe',
   by_timeout: 'durch Zeit',
-  by_abandoned: 'weil der Gegner nicht mehr gezogen hat',
+  by_abandoned: 'nach 14 Tagen ohne Zug',
   by_aborted: 'Sie zählt nicht.',
   by_agreement: 'durch Einigung',
   by_stalemate: 'durch Patt',

@@ -112,6 +112,6 @@ const capturedText = computed(() =>
 }
 /* The black pieces have no light edge of their own. */
 .dark .cg-wrap piece.captured.black {
-  filter: drop-shadow(0 0 0.5px rgb(255 255 255 / 90%)) drop-shadow(0 0 0.5px rgb(255 255 255 / 90%));
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 90%)) drop-shadow(0 0 1px rgb(255 255 255 / 60%));
 }
 </style>

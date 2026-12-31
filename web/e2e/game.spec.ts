@@ -283,6 +283,19 @@ test('arrows stay in a game without a limit', async ({ page, browser, baseURL, c
   await expect(arrows).toHaveCount(0)
 })
 
+test('the whole board fits into the window', async ({ page }) => {
+  await register(page, 'anna')
+  const { game } = await api(page, 'POST', '/games', { elo: 1400, color: 'white', initial: 0, increment: 0 })
+  await page.goto(`/games/${game}`)
+  await page.locator('main cg-board').waitFor()
+  const board = (await page.locator('main cg-board').boundingBox())!
+  const { width, height } = page.viewportSize()!
+  expect(board.x).toBeGreaterThanOrEqual(0)
+  expect(board.x + board.width).toBeLessThanOrEqual(width)
+  expect(board.y + board.height).toBeLessThanOrEqual(height)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+})
+
 test('dragging a piece moves it', async ({ page, browser, baseURL, isMobile }) => {
   test.skip(isMobile, 'uses a mouse')
   const { other, otherId } = await friends(page, browser, baseURL)

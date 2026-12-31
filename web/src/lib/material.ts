@@ -1,7 +1,8 @@
 import type { Move } from 'chess.js'
 import type { Color } from './types'
 
-const values = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
+/** In pawns. */
+export const values = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
 export type Piece = 'p' | 'n' | 'b' | 'r' | 'q'
 
 /** What each side has captured after some moves, cheap pieces first, and how many pawns White is ahead on the board. */

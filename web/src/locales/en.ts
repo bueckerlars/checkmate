@@ -267,7 +267,6 @@ export const en = {
   // profile
   noRatings: 'The line starts with the first rated game.',
   moveCount: (n: number) => (n === 1 ? '1 move' : `${n} moves`),
-  byAbsence: 'after 14 days without a move',
   rating: 'Rating',
   ratingHistory: 'Rating over time',
   ratingAfter: (rating: number, date: string) => `${rating} on ${date}`,
@@ -323,7 +322,7 @@ export const en = {
   by_checkmate: 'by checkmate',
   by_resignation: 'by resignation',
   by_timeout: 'on time',
-  by_abandoned: 'because the opponent stopped playing',
+  by_abandoned: 'after 14 days without a move',
   by_aborted: 'It counts for nothing.',
   by_agreement: 'by agreement',
   by_stalemate: 'by stalemate',

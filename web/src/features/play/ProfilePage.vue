@@ -68,7 +68,7 @@ function rowOf(game: Game) {
     name: playerName(game, opponent),
     outcome: outcomeOf(game),
     // The usual words for it speak of the opponent, which is wrong for whoever lost.
-    reason: game.reason === 'abandoned' ? t('byAbsence') : game.reason && t(`by_${game.reason}`),
+    reason: game.reason && t(`by_${game.reason}`),
     change: change < 0 ? `−${-change}` : change ? `+${change}` : '±0',
     changeColor: change < 0 ? 'text-destructive' : change ? 'text-success' : 'text-muted-foreground',
   }

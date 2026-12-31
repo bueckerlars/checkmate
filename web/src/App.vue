@@ -157,8 +157,8 @@ watch(
 
     <main
       ref="main"
-      class="mx-auto pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8"
-      :class="route.path.startsWith('/games/') ? 'max-w-7xl' : 'max-w-6xl px-4'"
+      class="mx-auto px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8"
+      :class="route.path.startsWith('/games/') ? 'max-w-7xl' : 'max-w-6xl'"
     >
       <RouterView :key="page" />
     </main>
