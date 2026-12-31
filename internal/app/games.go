@@ -95,15 +95,16 @@ func strength(tx Tx, g domain.Game, c domain.Color) (rating, games int, err erro
 	return u.Rating, u.RatedGames, err
 }
 
-// PlayEngine starts a game against Stockfish and returns its ID.
-func (a *App) PlayEngine(ctx context.Context, actor Actor, elo int, s domain.Settings) (int64, error) {
+// PlayEngine starts a game against Stockfish and returns its ID. With the trainer, the analysis is there
+// during the game, so it cannot be rated.
+func (a *App) PlayEngine(ctx context.Context, actor Actor, elo int, trainer bool, s domain.Settings) (int64, error) {
 	if a.opponent == nil {
 		return 0, domain.ErrNoEngine
 	}
 	if err := s.Check(); err != nil {
 		return 0, err
 	}
-	if elo < domain.MinEngineElo || elo > domain.MaxEngineElo || s.Rated && elo < domain.MinRatedElo {
+	if elo < domain.MinEngineElo || elo > domain.MaxEngineElo || s.Rated && (trainer || elo < domain.MinRatedElo) {
 		return 0, domain.ErrInvalid
 	}
 	g, err := query(ctx, a, func(tx Tx) (domain.Game, error) {
@@ -111,7 +112,7 @@ func (a *App) PlayEngine(ctx context.Context, actor Actor, elo int, s domain.Set
 			return domain.Game{}, err
 		}
 		g := domain.NewGame(actor.UserID, 0, s, coin(), a.now())
-		g.EngineElo = elo
+		g.EngineElo, g.Trainer = elo, trainer
 		return a.addGame(tx, g)
 	})
 	if err != nil {
@@ -207,8 +208,14 @@ func (a *App) changeGame(ctx context.Context, id int64, work func(*domain.Game) 
 		if !g.Running() {
 			return g, domain.ErrGameOver
 		}
+		moves := len(g.Moves)
 		if expired = g.Expire(a.now()); !expired {
 			if err := work(&g); err != nil {
+				return g, err
+			}
+		}
+		if len(g.Moves) < moves {
+			if err := tx.DropEvaluations(id, len(g.Moves)+1); err != nil {
 				return g, err
 			}
 		}
@@ -292,6 +299,11 @@ func (a *App) Move(ctx context.Context, actor Actor, id int64, move string, ply 
 		a.notifyEnd(g, actor.UserID)
 	}
 	return nil
+}
+
+func (a *App) TakeBack(ctx context.Context, actor Actor, id int64) error {
+	_, err := a.asPlayer(ctx, actor, id, func(g *domain.Game, c domain.Color) error { return g.TakeBack(c, a.now()) })
+	return err
 }
 
 func (a *App) Resign(ctx context.Context, actor Actor, id int64) error {

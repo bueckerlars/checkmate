@@ -48,7 +48,7 @@ onMounted(() => {
     ...config.value,
     viewOnly: props.still,
     coordinates: !props.still,
-    animation: { enabled: !matchMedia('(prefers-reduced-motion: reduce)').matches, duration: 180 },
+    animation: { enabled: !matchMedia('(prefers-reduced-motion: reduce)').matches, duration: 350 },
     movable: {
       ...config.value.movable,
       free: false,

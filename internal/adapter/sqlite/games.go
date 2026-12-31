@@ -6,7 +6,7 @@ import (
 	"checkmate/internal/domain"
 )
 
-const selectGame = `SELECT id, coalesce(white_id, 0), coalesce(black_id, 0), engine_elo, initial, increment, rated, moves, white_ms, black_ms, turn_at,
+const selectGame = `SELECT id, coalesce(white_id, 0), coalesce(black_id, 0), engine_elo, initial, increment, rated, trainer, moves, white_ms, black_ms, turn_at,
 	offer, white_offer, black_offer, result, reason, white_rating, black_rating, white_change, black_change, created_at, ended_at, analysed FROM games `
 
 // moveList stores moves separated by spaces.
@@ -20,7 +20,7 @@ func (m *moveList) Scan(value any) error {
 
 func gameFields(g *domain.Game) []any {
 	return []any{
-		&g.ID, &g.White, &g.Black, &g.EngineElo, &g.Control.Initial, &g.Control.Increment, &g.Rated, (*moveList)(&g.Moves), &g.WhiteMS, &g.BlackMS, &g.TurnAt,
+		&g.ID, &g.White, &g.Black, &g.EngineElo, &g.Control.Initial, &g.Control.Increment, &g.Rated, &g.Trainer, (*moveList)(&g.Moves), &g.WhiteMS, &g.BlackMS, &g.TurnAt,
 		&g.Offer, &g.WhiteOffer, &g.BlackOffer, &g.Result, &g.Reason, &g.WhiteRating, &g.BlackRating, &g.WhiteChange, &g.BlackChange, &g.CreatedAt, &g.EndedAt, &g.Analysed,
 	}
 }
@@ -30,9 +30,9 @@ func (t tx) Game(id int64) (domain.Game, error) {
 }
 
 func (t tx) AddGame(g domain.Game) (int64, error) {
-	return t.insert(`INSERT INTO games (white_id, black_id, engine_elo, initial, increment, rated, white_ms, black_ms, turn_at, white_offer, black_offer, white_rating, black_rating, created_at)
-		VALUES (nullif(?, 0), nullif(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		g.White, g.Black, g.EngineElo, g.Control.Initial, g.Control.Increment, g.Rated, g.WhiteMS, g.BlackMS, g.TurnAt, g.WhiteOffer, g.BlackOffer, g.WhiteRating, g.BlackRating, g.CreatedAt)
+	return t.insert(`INSERT INTO games (white_id, black_id, engine_elo, initial, increment, rated, trainer, white_ms, black_ms, turn_at, white_offer, black_offer, white_rating, black_rating, created_at)
+		VALUES (nullif(?, 0), nullif(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		g.White, g.Black, g.EngineElo, g.Control.Initial, g.Control.Increment, g.Rated, g.Trainer, g.WhiteMS, g.BlackMS, g.TurnAt, g.WhiteOffer, g.BlackOffer, g.WhiteRating, g.BlackRating, g.CreatedAt)
 }
 
 func (t tx) UpdateGame(g domain.Game) error {
@@ -73,20 +73,28 @@ func (t tx) RatingHistory(userID int64) ([]domain.RatingPoint, error) {
 		FROM games WHERE rated AND result NOT IN ('', '*') AND (white_id = ?1 OR black_id = ?1) ORDER BY ended_at, id`, userID)
 }
 
+// NextToAnalyse prefers games in which someone is waiting for it.
 func (t tx) NextToAnalyse() (domain.Game, error) {
-	return get(t, gameFields, selectGame+`WHERE analysed <= plies AND result != '*' ORDER BY result = '', id LIMIT 1`)
+	return get(t, gameFields, selectGame+`WHERE analysed <= plies AND result != '*' ORDER BY trainer AND result = '' DESC, result = '', id LIMIT 1`)
 }
 
 func (t tx) AddEvaluation(gameID int64, ply int, e domain.Evaluation) error {
-	if err := t.exec(`INSERT INTO evaluations (game_id, ply, cp, mate, best) VALUES (?, ?, ?, ?, ?)`, gameID, ply, e.CP, e.Mate, e.Best); err != nil {
+	if err := t.exec(`INSERT INTO evaluations (game_id, ply, cp, mate, best, lead) VALUES (?, ?, ?, ?, ?, ?)`, gameID, ply, e.CP, e.Mate, e.Best, e.Lead); err != nil {
 		return err
 	}
 	return t.exec(`UPDATE games SET analysed = ? WHERE id = ?`, ply+1, gameID)
 }
 
+func (t tx) DropEvaluations(gameID int64, from int) error {
+	if err := t.exec(`DELETE FROM evaluations WHERE game_id = ? AND ply >= ?`, gameID, from); err != nil {
+		return err
+	}
+	return t.exec(`UPDATE games SET analysed = min(analysed, ?) WHERE id = ?`, from, gameID)
+}
+
 func (t tx) Evaluations(gameID int64) ([]domain.Evaluation, error) {
-	return list(t, func(e *domain.Evaluation) []any { return []any{&e.CP, &e.Mate, &e.Best} },
-		`SELECT cp, mate, best FROM evaluations WHERE game_id = ? ORDER BY ply`, gameID)
+	return list(t, func(e *domain.Evaluation) []any { return []any{&e.CP, &e.Mate, &e.Best, &e.Lead} },
+		`SELECT cp, mate, best, lead FROM evaluations WHERE game_id = ? ORDER BY ply`, gameID)
 }
 
 func (t tx) Messages(gameID int64) ([]domain.Message, error) {

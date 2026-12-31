@@ -81,6 +81,91 @@ test('plays against Stockfish', async ({ page }) => {
   expect((await download).suggestedFilename()).toBe('checkmate-1.pgn')
 })
 
+test('the trainer judges every move during the game', async ({ page }) => {
+  await register(page, 'anna')
+  await page.getByRole('button', { name: 'New game' }).first().click()
+  await page.getByText('Trainer mode', { exact: true }).click()
+  await expect(page.getByRole('switch', { name: 'Rated' })).toBeDisabled()
+  await page.getByText('No limit', { exact: true }).click()
+  await page.getByText('White', { exact: true }).click()
+  await page.getByRole('button', { name: 'Start game' }).click()
+
+  const trainer = page.getByRole('region', { name: 'Trainer mode' })
+  await expect(trainer).toContainText('Your moves are judged here.')
+  await expect(page.getByRole('img', { name: /^Evaluation: / })).toBeVisible()
+  const drawn = page.locator('main .cg-shapes :is(circle, line, path)[stroke="#15781B"]')
+  await trainer.getByRole('button', { name: 'Hint' }).click()
+  await expect(trainer.getByRole('button', { name: 'Show the piece' })).toBeVisible()
+  await expect(drawn).toHaveCount(0)
+  await trainer.getByRole('button', { name: 'Show the piece' }).click()
+  await expect(trainer).toContainText(/Move the piece on [a-h][12]\./)
+  await expect(page.locator('main .cg-shapes circle[stroke="#15781B"]')).toHaveCount(1)
+  await trainer.getByRole('button', { name: 'Show the move' }).click()
+  await expect(trainer).toContainText(/Play \S+\./)
+  await expect(page.locator('main .cg-shapes :is(line, path)[marker-end]')).toHaveCount(1)
+  await move(page, 'g2g4', 'white')
+  await expect(trainer.getByRole('button', { name: 'Hint' })).toBeVisible()
+  await expect(drawn).toHaveCount(0)
+  await expect(trainer).toContainText(/1\. g4.*(Inaccuracy|Mistake|Blunder).* was best/)
+  await expect(page.getByRole('region', { name: 'Moves' }).getByRole('listitem').getByRole('button')).toHaveCount(2)
+  await expect(page.locator('main [data-mark]')).toHaveCount(1) // on the pawn
+
+  await trainer.getByRole('button', { name: 'What the trainer shows' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Move ratings' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Evaluation' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('main [data-mark]')).toHaveCount(0)
+  await expect(page.getByRole('img', { name: /^Evaluation: / })).toHaveCount(0)
+  await expect(trainer).toContainText('was best')
+  await page.reload()
+  await expect(trainer).toContainText('was best')
+  await expect(page.locator('main [data-mark]')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Take back' }).click()
+  await expect(trainer).toContainText('Your moves are judged here.')
+  await expect(page.getByRole('button', { name: 'Take back' })).toBeDisabled()
+  await move(page, 'e2e4', 'white')
+  await expect(page.getByRole('region', { name: 'Moves' }).getByRole('listitem').getByRole('button')).toHaveCount(2)
+  await expect(page.locator('main .cg-shapes [stroke="#003088"]')).toHaveCount(0) // no tip for the next move
+
+  await page.getByRole('button', { name: 'Resign' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Resign' }).click()
+  await expect(page.getByRole('rowheader', { name: 'Accuracy' })).toBeVisible()
+  await expect(trainer).toHaveCount(0)
+})
+
+test('the trainer shows threats', async ({ page }) => {
+  await register(page, 'anna')
+  const { game } = await api(page, 'POST', '/games', { elo: 1400, trainer: true, color: 'white', initial: 0, increment: 0 }) // prettier-ignore
+  // Stockfish does not play on demand.
+  await page.route(`**/api/games/${game}`, async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), moves: ['e2e4', 'e7e5', 'a2a3', 'd8h4'] } })
+  })
+  await page.goto(`/games/${game}`)
+  await expect(page.getByRole('region', { name: 'Trainer mode' })).toContainText('Threat: Qxe4+')
+  await expect(page.locator('main .cg-shapes line')).toHaveCount(1)
+})
+
+test('moves make a sound that can be turned off', async ({ page }) => {
+  await page.addInitScript(() => {
+    const start = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function (at) {
+      document.documentElement.dataset.sounds = String(Number(document.documentElement.dataset.sounds ?? 0) + 1)
+      start.call(this, at)
+    }
+  })
+  await register(page, 'anna')
+  const { game } = await api(page, 'POST', '/games', { elo: 1400, color: 'white', initial: 0, increment: 0 })
+  await page.goto(`/games/${game}`)
+  await move(page, 'e2e4', 'white')
+  await expect(page.locator('html')).toHaveAttribute('data-sounds', '2') // mine and the answer
+  await page.getByRole('button', { name: 'Sounds' }).click()
+  await move(page, 'a2a3', 'white')
+  await expect(page.getByRole('region', { name: 'Moves' }).getByRole('listitem').getByRole('button')).toHaveCount(4)
+  await expect(page.locator('html')).toHaveAttribute('data-sounds', '2')
+})
+
 test('premove, promotion and draw offer', async ({ page, browser, baseURL, contextOptions }) => {
   const { other, otherId } = await friends(page, browser, baseURL, contextOptions)
   const game = await startGame(page, other, otherId)

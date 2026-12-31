@@ -66,13 +66,14 @@ func deleteChallenge(c *request) (any, error) {
 
 func playEngine(c *request) (any, error) {
 	in, err := decode[struct {
-		Elo int
+		Elo     int
+		Trainer bool
 		settingsJSON
 	}](c)
 	if err != nil {
 		return nil, err
 	}
-	return started(c.app.PlayEngine(c.r.Context(), c.actor, in.Elo, in.settings()))
+	return started(c.app.PlayEngine(c.r.Context(), c.actor, in.Elo, in.Trainer, in.settings()))
 }
 
 func rematch(c *request) (any, error) {
@@ -130,12 +131,18 @@ func getAnalysis(c *request) (any, error) {
 	return map[string]any{
 		"total": v.Total,
 		"evaluations": mapAll(v.Evaluations, func(e domain.Evaluation) evaluationJSON {
-			return evaluationJSON(e)
+			return evaluationJSON{e.CP, e.Mate, e.Best}
 		}),
 		"marks": mapAll(v.Marks, same),
 		"white": v.WhiteAccuracy,
 		"black": v.BlackAccuracy,
 	}, nil
+}
+
+func getHint(c *request) (any, error) {
+	level, _ := strconv.Atoi(c.r.URL.Query().Get("level")) // the least if it is missing
+	v, err := c.app.Hint(c.r.Context(), c.actor, c.pathID(), level)
+	return map[string]any{"about": v.About, "from": v.From, "move": v.Move}, err
 }
 
 func getPGN(c *request) (any, error) {

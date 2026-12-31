@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
-import { Download, Eraser, FlipVertical2, Flag, Handshake, PenLine, X } from '@lucide/vue'
+import { Download, Eraser, FlipVertical2, Flag, Handshake, PenLine, Undo2, Volume2, VolumeX, X } from '@lucide/vue'
 import { useLocalStorage } from '@vueuse/core'
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input'
 import { api, saveFile } from '@/lib/api'
 import { useBusy } from '@/lib/busy'
 import {
-  controlText,
+  gameText,
   evaluationText,
   isPromotion,
   myTurn,
@@ -27,11 +27,16 @@ import {
   whiteChance,
 } from '@/lib/chess'
 import { errorText, t } from '@/lib/i18n'
-import type { Game } from '@/lib/types'
+import { playMove, sound } from '@/lib/sound'
+import { threatsOf } from '@/lib/threats'
+import type { Game, Hint } from '@/lib/types'
 import AnalysisPanel from './AnalysisPanel.vue'
 import GameChat from './GameChat.vue'
+import { markShape } from './marks'
 import MoveList from './MoveList.vue'
 import PlayerBar from './PlayerBar.vue'
+import { shown } from './trainer'
+import TrainerPanel from './TrainerPanel.vue'
 import { useGame } from './useGame'
 
 const id = Number(useRoute().params.id)
@@ -52,6 +57,14 @@ const ply = computed({
   set: (to) => (back.value = to === last.value ? undefined : to),
 })
 const position = computed(() => positions.value[ply.value]!)
+
+// Also when going through a game, but not when it opens.
+watch(
+  () => game.value && ply.value,
+  (now, before) => {
+    if (before !== undefined && now === before + 1) playMove(position.value.move!).catch(console.error)
+  },
+)
 
 const flipped = ref(false)
 const orientation = computed(() => {
@@ -124,10 +137,61 @@ watch(
 const drawing = ref(false)
 
 const showBest = useLocalStorage('show-best', true)
-const evaluation = computed(() => analysis.value?.evaluations[ply.value])
+/** The trainer is watching. */
+const training = computed(() => !!game.value?.trainer && !game.value.result)
+const evaluation = computed(() => {
+  if (training.value && !shown.value.bar) return undefined
+  const known = analysis.value?.evaluations
+  // While the engine looks at a new move, the bar stays where it was.
+  return known?.[ply.value] ?? (training.value ? (known?.at(-1) ?? { cp: 0, mate: 0, best: '' }) : undefined)
+})
+/** The badge on the piece that moved last. The trainer keeps mine until that piece is gone. */
+const badge = computed<DrawShape[]>(() => {
+  if (training.value && !shown.value.ratings) return []
+  let at = ply.value
+  const reply = positions.value[at]?.move
+  if (training.value && at === last.value && at > 1 && positions.value[at - 1]!.turn !== game.value!.me) {
+    if (reply!.to === positions.value[at - 1]!.move!.to || reply!.isEnPassant()) return []
+    at--
+  }
+  const mark = analysis.value?.marks[at - 1]
+  return mark ? [markShape(positions.value[at]!.move!.to, mark)] : []
+})
+/** What the opponent is up to. */
+const threats = computed(() =>
+  training.value && shown.value.threats && game.value!.me ? threatsOf(other(game.value!.me), position.value.fen) : [],
+)
+/** Help with the next move, a little more each time I ask. */
+const tip = ref<Hint>()
+watch(moves, () => (tip.value = undefined))
+const canAsk = computed(
+  () =>
+    training.value &&
+    myTurn(game.value!) &&
+    ply.value === last.value &&
+    moves.value.length === game.value!.moves.length &&
+    (analysis.value?.evaluations.length ?? 0) > last.value, // the engine has looked at the position
+)
+const [asking, ask] = useBusy(async () => {
+  const asked = moves.value
+  const level = !tip.value ? 1 : tip.value.from ? 3 : 2
+  const answer = await api<Hint>('GET', `/games/${id}/hint?level=${level}`)
+  if (asked === moves.value) tip.value = answer
+})
 const hints = computed<DrawShape[]>(() => {
-  const best = evaluation.value?.best
-  return showBest.value && best ? [{ orig: best.slice(0, 2) as Key, dest: best.slice(2, 4) as Key, brush: 'blue' }] : []
+  if (training.value && ply.value === last.value) {
+    const { from, move } = tip.value ?? { from: '', move: '' }
+    return [
+      ...threats.value.map((m) => ({ orig: m.from, dest: m.to, brush: 'red' })),
+      ...(from
+        ? [{ orig: from as Key, dest: (move.slice(2, 4) || undefined) as Key | undefined, brush: 'green' }]
+        : []),
+      ...badge.value,
+    ]
+  }
+  const best = analysis.value?.evaluations[ply.value]?.best
+  if (!best || !(training.value ? shown.value.better : showBest.value)) return badge.value
+  return [{ orig: best.slice(0, 2) as Key, dest: best.slice(2, 4) as Key, brush: 'blue' }, ...badge.value]
 })
 
 const me = computed(() => game.value?.me || undefined)
@@ -144,6 +208,12 @@ const status = (g: Game) => {
 
 const resigning = ref(false)
 const [acting, action] = useBusy((method: string, path: string) => act(method, path))
+const [takingBack, takeBack] = useBusy(async () => {
+  await act('POST', '/takeback')
+  back.value = undefined
+})
+/** Black cannot take back the first move of White. */
+const canTakeBack = computed(() => training.value && !!me.value && last.value > (me.value === 'white' ? 0 : 1))
 const [rematching, rematch] = useBusy(async () => {
   const answer = await act('POST', '/rematch')
   if (answer?.game) await router.push(`/games/${answer.game}`)
@@ -185,7 +255,7 @@ const say = (text: string) => act('POST', '/messages', { text, ply: ply.value })
           :aria-label="`${t('evaluation')}: ${evaluationText(evaluation, game.reason === 'checkmate' && ply === last)}`"
         >
           <div
-            class="absolute inset-x-0 bg-white transition-[height] duration-200 motion-reduce:transition-none"
+            class="absolute inset-x-0 bg-white transition-[height] duration-500 motion-reduce:transition-none"
             :class="orientation === 'white' ? 'bottom-0' : 'top-0'"
             :style="{ height: `${whiteChance(evaluation) * 100}%` }"
           />
@@ -237,7 +307,7 @@ const say = (text: string) => act('POST', '/messages', { text, ply: ply.value })
     <div class="grid content-start gap-4">
       <div>
         <p class="text-lg font-semibold" role="status">{{ status(game) }}</p>
-        <p class="text-sm text-muted-foreground">{{ controlText(game) }}, {{ t(game.rated ? 'rated' : 'unrated') }}</p>
+        <p class="text-sm text-muted-foreground">{{ gameText(game) }}</p>
       </div>
 
       <div v-if="me && !game.result && offered" class="rounded-lg border bg-card p-3 text-sm">
@@ -271,6 +341,9 @@ const say = (text: string) => act('POST', '/messages', { text, ply: ply.value })
             >
           </template>
         </template>
+        <Button v-if="training && me" variant="outline" :disabled="takingBack || !canTakeBack" @click="takeBack"
+          ><Undo2 /> {{ t('takeBack') }}</Button
+        >
         <Button
           v-if="me && game.result && !opponentOf(game).deleted"
           :disabled="rematching || asked"
@@ -283,6 +356,15 @@ const say = (text: string) => act('POST', '/messages', { text, ply: ply.value })
         <div class="flex gap-2">
           <Button variant="outline" size="icon" :aria-label="t('flip')" :title="t('flip')" @click="flipped = !flipped"
             ><FlipVertical2
+          /></Button>
+          <Button
+            variant="outline"
+            size="icon"
+            :aria-label="t('sound')"
+            :title="t('sound')"
+            :aria-pressed="sound"
+            @click="sound = !sound"
+            ><Volume2 v-if="sound" /><VolumeX v-else
           /></Button>
           <Button
             :variant="drawing ? 'default' : 'outline'"
@@ -306,7 +388,22 @@ const say = (text: string) => act('POST', '/messages', { text, ply: ply.value })
       </div>
       <p v-if="drawing" class="text-sm text-muted-foreground">{{ t('drawHint') }}</p>
 
-      <MoveList v-model:ply="ply" :positions="positions" :marks="analysis?.marks" />
+      <TrainerPanel
+        v-if="training && me"
+        :side="me"
+        :analysis="analysis"
+        :positions="positions"
+        :ply="ply"
+        :threats="threats"
+        :tip="ply === last ? tip : undefined"
+        :can-ask="canAsk && !asking"
+        @ask="ask"
+      />
+      <MoveList
+        v-model:ply="ply"
+        :positions="positions"
+        :marks="training && !shown.ratings ? undefined : analysis?.marks"
+      />
       <form v-if="movable && myTurn(game)" class="grid gap-1.5" @submit.prevent="playTyped">
         <div class="flex gap-2">
           <Input
@@ -323,7 +420,7 @@ const say = (text: string) => act('POST', '/messages', { text, ply: ply.value })
         <p v-if="typedWrong" class="text-sm text-destructive" role="alert">{{ errorText('illegal_move') }}</p>
       </form>
       <AnalysisPanel
-        v-if="analysis"
+        v-if="analysis && game.result && game.result !== '*'"
         v-model:ply="ply"
         v-model:show-best="showBest"
         :game="game"

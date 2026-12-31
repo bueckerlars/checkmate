@@ -99,6 +99,8 @@ export interface Game {
   initial: number
   increment: number
   rated: boolean
+  /** Against Stockfish, with the analysis during the game. */
+  trainer: boolean
   /** Such as e2e4 or e7e8q. */
   moves: string[]
   /** Who offers a draw. */
@@ -141,7 +143,7 @@ export interface Evaluation {
   mate: number
   best: string
 }
-export type Mark = '' | 'inaccuracy' | 'mistake' | 'blunder'
+export type Mark = 'brilliant' | 'great' | 'best' | 'good' | 'inaccuracy' | 'mistake' | 'blunder'
 export interface Analysis {
   total: number
   /** From the starting position on. */
@@ -150,4 +152,26 @@ export interface Analysis {
   marks: Mark[]
   white: number
   black: number
+}
+
+/** What the trainer tells about the next move. */
+export interface Hint {
+  about:
+    | 'mate'
+    | 'mate_soon'
+    | 'escape'
+    | 'promote'
+    | 'capture'
+    | 'sacrifice'
+    | 'danger'
+    | 'castle'
+    | 'check'
+    | 'attack'
+    | 'trade'
+    | 'develop'
+    | 'pawn'
+    | 'improve'
+  /** The square of the piece to move; empty at first. */
+  from: string
+  move: string
 }

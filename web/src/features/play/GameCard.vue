@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import ChessBoard from '@/components/ChessBoard.vue'
-import { controlText, myTurn, opponentOf, playerName, replay } from '@/lib/chess'
+import { gameText, myTurn, opponentOf, playerName, replay } from '@/lib/chess'
 import { t } from '@/lib/i18n'
 import type { Game } from '@/lib/types'
 
@@ -27,6 +27,6 @@ const name = computed(() => playerName(props.game, opponentOf(props.game)))
     <p class="text-sm" :class="myTurn(game) ? 'font-medium text-primary' : 'text-muted-foreground'">
       {{ myTurn(game) ? t('yourTurn') : t('theirTurn', name) }}
     </p>
-    <p class="text-sm text-muted-foreground">{{ controlText(game) }}, {{ t(game.rated ? 'rated' : 'unrated') }}</p>
+    <p class="text-sm text-muted-foreground">{{ gameText(game) }}</p>
   </RouterLink>
 </template>

@@ -7,7 +7,7 @@ import PageSkeleton from '@/components/PageSkeleton.vue'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { useBusy, useLoad } from '@/lib/busy'
-import { controlText, playerName } from '@/lib/chess'
+import { gameText, playerName } from '@/lib/chess'
 import { dateText, t } from '@/lib/i18n'
 import { session } from '@/lib/session'
 import type { Color, Game, Profile } from '@/lib/types'
@@ -76,9 +76,7 @@ const record = computed(() => (['won', 'drawn', 'lost'] as const).map((k) => ({ 
             <span class="block truncate font-medium">{{
               t('versus', playerName(g, g.white), playerName(g, g.black))
             }}</span>
-            <span class="block text-sm text-muted-foreground"
-              >{{ controlText(g) }}, {{ t(g.rated ? 'rated' : 'unrated') }}</span
-            >
+            <span class="block text-sm text-muted-foreground">{{ gameText(g) }}</span>
           </span>
           <span class="text-right sm:text-left">
             <span class="block font-medium">{{ t(outcome(g)) }}</span>

@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -113,16 +114,20 @@ func (e *Engine) start() (*process, error) {
 }
 
 func (p *process) search(moves []string, elo int, think time.Duration) (e domain.Evaluation, err error) {
-	limit := "false"
+	limit, lines := "false", 1
+	var second domain.Evaluation
+	hasSecond := false
 	if elo > 0 {
 		limit = fmt.Sprintf("true\nsetoption name UCI_Elo value %d", elo)
+	} else {
+		lines = 2 // tells whether the best move is the only good one
 	}
 	position := "position startpos"
 	if len(moves) > 0 {
 		position += " moves " + strings.Join(moves, " ")
 	}
-	if _, err = fmt.Fprintf(p.in, "setoption name Hash value %d\nsetoption name UCI_LimitStrength value %s\n%s\ngo movetime %d\n",
-		hashMB, limit, position, max(think.Milliseconds(), 1)); err != nil {
+	if _, err = fmt.Fprintf(p.in, "setoption name Hash value %d\nsetoption name MultiPV value %d\nsetoption name UCI_LimitStrength value %s\n%s\ngo movetime %d\n",
+		hashMB, lines, limit, position, max(think.Milliseconds(), 1)); err != nil {
 		return
 	}
 	for p.out.Scan() {
@@ -132,10 +137,18 @@ func (p *process) search(moves []string, elo int, think time.Duration) (e domain
 		}
 		switch words[0] {
 		case "info":
-			readScore(words, &e)
+			if i := slices.Index(words, "multipv"); i > 0 && i+1 < len(words) && words[i+1] == "2" {
+				readScore(words, &second)
+				hasSecond = true
+			} else {
+				readScore(words, &e)
+			}
 		case "bestmove":
 			if len(words) > 1 && words[1] != "(none)" {
 				e.Best = words[1]
+			}
+			if hasSecond {
+				e.Lead = max(e.WinChance()-second.WinChance(), 0)
 			}
 			return e, nil
 		}

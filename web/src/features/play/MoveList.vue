@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button'
 import type { Position } from '@/lib/chess'
 import { t } from '@/lib/i18n'
 import type { Mark } from '@/lib/types'
-import { marks as looks } from './marks'
+import MarkIcon from './MarkIcon.vue'
+import { isNotable } from './marks'
 
 const props = defineProps<{ positions: Position[]; marks?: Mark[] }>()
 /** Moves on the board. */
@@ -15,9 +16,7 @@ const last = computed(() => props.positions.length - 1)
 const go = (to: number) => (ply.value = Math.min(Math.max(to, 0), last.value))
 
 const rows = computed(() => {
-  const moves = props.positions
-    .slice(1)
-    .map((p, i) => ({ ply: i + 1, san: p.move!.san, mark: props.marks?.[i] || undefined }))
+  const moves = props.positions.slice(1).map((p, i) => ({ ply: i + 1, san: p.move!.san, mark: props.marks?.[i] }))
   return Array.from({ length: Math.ceil(moves.length / 2) }, (_, i) => moves.slice(2 * i, 2 * i + 2))
 })
 
@@ -62,11 +61,7 @@ watch(
           :aria-current="m.ply === ply || undefined"
           @click="go(m.ply)"
         >
-          {{ m.san
-          }}<span v-if="m.mark" class="font-semibold" :class="looks[m.mark].text" :title="t(m.mark)"
-            ><span aria-hidden="true">{{ looks[m.mark].sign }}</span
-            ><span class="sr-only">{{ t(m.mark) }}</span></span
-          >
+          {{ m.san }}<MarkIcon v-if="m.mark && isNotable(m.mark)" :mark="m.mark" class="size-4" />
         </button>
       </li>
     </ol>

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"math/rand/v2"
+	"slices"
 	"time"
 
 	"checkmate/internal/domain"
@@ -36,10 +37,11 @@ func (a *App) tryEngineMove(g domain.Game) error {
 		return domain.ErrNoEngine
 	}
 	color := g.Turn()
-	think := moveTime
+	start, think := time.Now(), moveTime
+	var left int64 // on the clock
 	if g.Control.Timed() {
 		white, black := g.Clocks(a.now())
-		left := white
+		left = white
 		if color == domain.Black {
 			left = black
 		}
@@ -59,13 +61,34 @@ func (a *App) tryEngineMove(g domain.Game) error {
 		}
 		move = best.Best
 	}
+	select {
+	case <-time.After(time.Until(start.Add(a.pause(g, left)))):
+	case <-a.life.Done():
+		return a.life.Err()
+	}
 	_, err := a.changeGame(a.life, g.ID, func(now *domain.Game) error {
-		if len(now.Moves) != len(g.Moves) {
+		if !slices.Equal(now.Moves, g.Moves) { // also after taking back
 			return errNoChange
 		}
 		return now.Play(color, move, a.now())
 	})
 	return err
+}
+
+// pause is how long the engine takes at least to answer, because nobody plays at once. The trainer
+// needs a little longer, so that one can see what the own move was worth.
+func (a *App) pause(g domain.Game, left int64) time.Duration {
+	if a.hurry {
+		return 0
+	}
+	pause := 800*time.Millisecond + rand.N(1200*time.Millisecond)
+	if g.Trainer {
+		pause += 700 * time.Millisecond
+	}
+	if g.Control.Timed() {
+		pause = min(pause, time.Duration(left)*time.Millisecond/20)
+	}
+	return pause
 }
 
 // slipChance is how often the engine plays any legal move, to be weaker than Stockfish can be by itself.
@@ -82,7 +105,7 @@ func (a *App) wakeAnalysis() {
 }
 
 // watchAnalysis evaluates all positions one after the other, also those of running games. So little is
-// left to do when a game ends. Nobody gets to see it before, see Analysis.
+// left to do when a game ends. Only the trainer shows it before, see Analysis.
 func (a *App) watchAnalysis() {
 	for {
 		err := a.analyseNext(a.life)
@@ -131,17 +154,27 @@ func (a *App) analyseNext(ctx context.Context) error {
 			e.Mate = -1
 		}
 	}
-	return a.run(ctx, func(tx Tx) error { return tx.AddEvaluation(g.ID, ply, e) })
+	return a.run(ctx, func(tx Tx) error {
+		now, err := tx.Game(g.ID)
+		if err != nil {
+			return err
+		}
+		if now.Analysed != ply || len(now.Moves) < ply || !slices.Equal(now.Moves[:ply], g.Moves[:ply]) {
+			return nil // the move was taken back in the meantime
+		}
+		return tx.AddEvaluation(g.ID, ply, e)
+	})
 }
 
-// AnalysisView is what the engine says about a finished game. It can still be incomplete.
+// AnalysisView is what the engine says about a game. It can still be incomplete.
 type AnalysisView struct {
 	domain.Analysis
 	Evaluations []domain.Evaluation // from the starting position on
 	Total       int
 }
 
-// Analysis fails for running games, where it would help to cheat.
+// Analysis fails for running games, where it would help to cheat. The trainer judges the moves of a running
+// game, but does not tell what to play next.
 func (a *App) Analysis(ctx context.Context, actor Actor, id int64) (AnalysisView, error) {
 	if a.analyst == nil {
 		return AnalysisView{}, domain.ErrNoEngine
@@ -151,12 +184,60 @@ func (a *App) Analysis(ctx context.Context, actor Actor, id int64) (AnalysisView
 		if err != nil {
 			return
 		}
-		if g.Running() {
+		if g.Running() && !g.Trainer {
 			return v, domain.ErrGameRunning
 		}
 		v.Total = len(g.Moves) + 1
 		if v.Evaluations, err = tx.Evaluations(id); err == nil {
-			v.Analysis = domain.Analyse(v.Evaluations)
+			v.Analysis, err = domain.Analyse(g.Moves, v.Evaluations)
+			if g.Running() && len(v.Evaluations) == v.Total {
+				v.Evaluations[len(g.Moves)].Best = ""
+			}
+		}
+		return
+	})
+}
+
+// HintView tells more with each level: what to look for, the piece to move, the move.
+type HintView struct {
+	About domain.Hint
+	From  string // square, from level 2 on
+	Move  string // from level 3 on
+}
+
+// Hint helps with the next move. Only the trainer does that.
+func (a *App) Hint(ctx context.Context, actor Actor, id int64, level int) (HintView, error) {
+	return view(ctx, a, func(tx Tx) (v HintView, err error) {
+		g, err := tx.Game(id)
+		if err != nil {
+			return
+		}
+		switch color := g.ColorOf(actor.UserID); {
+		case color == "":
+			return v, domain.ErrNotFound
+		case !g.Running():
+			return v, domain.ErrGameOver
+		case !g.Trainer:
+			return v, domain.ErrNoHint
+		case color != g.Turn():
+			return v, domain.ErrNotYourTurn
+		}
+		evaluations, err := tx.Evaluations(id)
+		if err != nil {
+			return
+		}
+		if len(evaluations) <= len(g.Moves) {
+			return v, domain.ErrNoHint // still thinking
+		}
+		e := evaluations[len(g.Moves)]
+		if v.About, err = domain.HintFor(g.Moves, e); err != nil {
+			return
+		}
+		if level >= 2 {
+			v.From = e.Best[:2]
+		}
+		if level >= 3 {
+			v.Move = e.Best
 		}
 		return
 	})

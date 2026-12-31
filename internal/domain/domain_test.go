@@ -160,18 +160,88 @@ func TestEloChange(t *testing.T) {
 	}
 }
 
+func TestTakeBack(t *testing.T) {
+	g := newGame(Control{Initial: 300})
+	g.Trainer = true
+	g.mustPlay(t, start, "e2e4 e7e5 g1f3")
+	expect(t, g.TakeBack(White, start.Add(10*time.Second)), nil) // before the answer
+	if len(g.Moves) != 2 || g.BlackMS != 290_000 {
+		t.Errorf("%v, %d ms", g.Moves, g.BlackMS)
+	}
+	expect(t, g.TakeBack(White, start.Add(20*time.Second)), nil) // with the answer
+	if len(g.Moves) != 0 {
+		t.Error(g.Moves)
+	}
+	expect(t, g.TakeBack(White, start), ErrCannotTakeBack)
+	g.mustPlay(t, start, "e2e4")
+	expect(t, g.TakeBack(Black, start), ErrCannotTakeBack) // has not moved yet
+	g.Trainer = false
+	expect(t, g.TakeBack(White, start), ErrCannotTakeBack)
+}
+
 func TestAnalyse(t *testing.T) {
-	a := Analyse([]Evaluation{{CP: 20}, {CP: 20}, {CP: 400}, {CP: -100}, {Mate: 2}})
-	want := []Mark{"", Blunder, Blunder, Blunder}
-	for i, mark := range want {
-		if a.Marks[i] != mark {
-			t.Errorf("move %d: %q, want %q", i, a.Marks[i], mark)
+	for _, c := range []struct {
+		name, moves string
+		evaluations []Evaluation
+		want        Mark // of the last move
+	}{
+		{"best", "e2e4", []Evaluation{{CP: 20, Best: "e2e4", Lead: 1}, {CP: 20}}, Best},
+		{"best, whatever a second look says", "e2e4", []Evaluation{{CP: 300, Best: "e2e4"}, {}}, Best},
+		{"good", "d2d4", []Evaluation{{CP: 20, Best: "e2e4"}, {CP: 10}}, Good},
+		{"inaccuracy", "d2d4", []Evaluation{{CP: 20, Best: "e2e4"}, {CP: -50}}, Inaccuracy},
+		{"mistake", "d2d4", []Evaluation{{CP: 20, Best: "e2e4"}, {CP: -110}}, Mistake},
+		{"blunder", "d2d4", []Evaluation{{CP: 20, Best: "e2e4"}, {CP: -400}}, Blunder},
+		{"blunder of Black", "e2e4 f7f6", []Evaluation{{}, {CP: 20, Best: "e7e5"}, {CP: 400}}, Blunder},
+		{"only good move", "e2e4 e7e5 d1h5 b8c6", []Evaluation{{}, {}, {}, {CP: 10, Best: "b8c6", Lead: 30}, {CP: 10}}, Great},
+		{"taking back", "e2e4 d7d5 e4d5 d8d5", []Evaluation{{}, {}, {}, {CP: 10, Best: "d8d5", Lead: 30}, {CP: 10}}, Best},
+		// The knight takes a pawn and leaves itself and the queen behind.
+		{"sacrifice", "e2e4 e7e5 g1f3 d7d6 f1c4 c8g4 b1c3 g7g6 f3e5", []Evaluation{{}, {}, {}, {}, {}, {}, {}, {}, {CP: 300, Best: "f3e5", Lead: 20}, {CP: 300}}, Brilliant},
+		{"sacrifice in a lost position", "e2e4 e7e5 g1f3 d7d6 f3e5", []Evaluation{{}, {}, {}, {}, {CP: -500, Best: "f3e5"}, {CP: -500}}, Best},
+		{"sacrifice when all wins", "e2e4 e7e5 g1f3 d7d6 f3e5", []Evaluation{{}, {}, {}, {}, {Mate: 3, Best: "f3e5"}, {Mate: 2}}, Best},
+		{"defended piece", "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5c6", []Evaluation{{}, {}, {}, {}, {}, {}, {Best: "b5c6"}, {}}, Best},
+	} {
+		a, err := Analyse(strings.Fields(c.moves), c.evaluations)
+		if err != nil || a.Marks[len(a.Marks)-1] != c.want {
+			t.Errorf("%s: %v, %v, want %s", c.name, a.Marks, err, c.want)
 		}
 	}
-	if a = Analyse([]Evaluation{{CP: 0}, {CP: 10}, {CP: 0}}); a.WhiteAccuracy < 99 || a.BlackAccuracy < 95 {
-		t.Errorf("%+v", a)
+	a, err := Analyse([]string{"e2e4", "e7e5"}, []Evaluation{{CP: 0}, {CP: 10}, {CP: 0}})
+	if err != nil || a.WhiteAccuracy < 99 || a.BlackAccuracy < 95 {
+		t.Errorf("%+v, %v", a, err)
 	}
-	Analyse(nil)
+	if _, err = Analyse(nil, nil); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestHintFor(t *testing.T) {
+	for _, c := range []struct {
+		moves, best string
+		mate        int
+		want        Hint
+	}{
+		{"f2f3 e7e5 g2g4", "d8h4", -1, HintMate},
+		{"f2f3 e7e5", "g2g4", -1, HintPawn}, // the mate of the other side
+		{"e2e4 e7e5", "g1f3", 3, HintMateSoon},
+		{"e2e4 f7f6 d1h5", "g7g6", 0, HintEscape},
+		{"e2e4 d7d5", "e4d5", 0, HintTrade}, // the queen takes back
+		{"e2e4 e7e5 g1f3 d7d6 f3e5 a7a6", "e5f3", 0, HintDanger},
+		{"e2e4 e7e5 g1f3 a7a6", "f3e5", 0, HintCapture},
+		{"e2e4 e7e5 g1f3 d7d6", "f3e5", 0, HintSacrifice},
+		{"e2e4 e7e5 g1f3 b8c6 f1c4 f8c5", "e1g1", 0, HintCastle},
+		{"e2e4 d7d6 a2a3 a7a6", "f1b5", 0, HintSacrifice},
+		{"e2e4 d7d6 a2a3 h7h6", "f1b5", 0, HintCheck},
+		{"e2e4 e7e5", "g1f3", 0, HintAttack},
+		{"", "g1f3", 0, HintDevelop},
+		{"", "e2e4", 0, HintPawn},
+		{"g1f3 g8f6 h1g1 a7a6", "g1h1", 0, HintImprove},
+		{"a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 h7h6", "b7a8n", 0, HintPromote},
+	} {
+		got, err := HintFor(strings.Fields(c.moves), Evaluation{Best: c.best, Mate: c.mate})
+		if err != nil || got != c.want {
+			t.Errorf("%s, then %s: %q, %v, want %q", c.moves, c.best, got, err, c.want)
+		}
+	}
 }
 
 func TestPGN(t *testing.T) {
