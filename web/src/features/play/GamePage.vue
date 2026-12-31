@@ -1,8 +1,22 @@
 <script setup lang="ts">
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
-import { Download, Eraser, FlipVertical2, Flag, Handshake, PenLine, Undo2, Volume2, VolumeX, X } from '@lucide/vue'
-import { useLocalStorage } from '@vueuse/core'
+import {
+  Download,
+  Ellipsis,
+  Eraser,
+  Flag,
+  FlipVertical2,
+  Handshake,
+  Lightbulb,
+  MessageSquare,
+  PenLine,
+  Undo2,
+  Volume2,
+  VolumeX,
+  X,
+} from '@lucide/vue'
+import { useEventListener, useLocalStorage } from '@vueuse/core'
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ChessBoard from '@/components/ChessBoard.vue'
@@ -11,7 +25,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { api, saveFile } from '@/lib/api'
 import { useBusy } from '@/lib/busy'
 import {
@@ -22,21 +36,24 @@ import {
   opponentOf,
   other,
   playerName,
-  readMove,
   resultText,
   whiteChance,
 } from '@/lib/chess'
-import { errorText, t } from '@/lib/i18n'
+import { t } from '@/lib/i18n'
+import { materialOf } from '@/lib/material'
 import { playMove, sound } from '@/lib/sound'
 import { threatsOf } from '@/lib/threats'
-import type { Game, Hint } from '@/lib/types'
+import type { Color, Game, Hint } from '@/lib/types'
 import AnalysisPanel from './AnalysisPanel.vue'
 import GameChat from './GameChat.vue'
+import GameResult from './GameResult.vue'
 import { markShape } from './marks'
 import MoveList from './MoveList.vue'
+import MoveNav from './MoveNav.vue'
 import PlayerBar from './PlayerBar.vue'
 import { shown } from './trainer'
 import TrainerPanel from './TrainerPanel.vue'
+import TypedMove from './TypedMove.vue'
 import { useGame } from './useGame'
 
 const id = Number(useRoute().params.id)
@@ -54,9 +71,25 @@ const back = ref<number>()
 const last = computed(() => moves.value.length)
 const ply = computed({
   get: () => Math.min(back.value ?? last.value, last.value),
-  set: (to) => (back.value = to === last.value ? undefined : to),
+  set: (to) => {
+    back.value = to === last.value ? undefined : to
+    ended.value = false
+  },
 })
 const position = computed(() => positions.value[ply.value]!)
+const material = computed(() => materialOf(positions.value.slice(0, ply.value + 1)))
+
+/** The game has just ended before my eyes. An old game opens without the big announcement. */
+const ended = ref(false)
+watch(
+  () => game.value?.result,
+  (now, before) => {
+    if (before === '' && now && now !== '*') ended.value = true
+  },
+)
+useEventListener('keydown', (event) => {
+  if (event.key === 'Escape') ended.value = false
+})
 
 // Also when going through a game, but not when it opens.
 watch(
@@ -100,18 +133,6 @@ const pieces = [
   { piece: 'b', role: 'bishop' },
   { piece: 'n', role: 'knight' },
 ] as const
-
-// Dragging needs eyes and a steady hand, typing does not.
-const typed = ref('')
-const typedWrong = ref(false)
-watch(typed, () => (typedWrong.value = false))
-async function playTyped() {
-  const uci = readMove(position.value.fen, typed.value.trim())
-  typedWrong.value = !uci
-  if (!uci) return
-  typed.value = ''
-  await play(uci)
-}
 
 // Plans for a game over several days must survive a closed page, in this browser only.
 const stored = useLocalStorage<Record<string, DrawShape[]>>('drawings', {})
@@ -195,16 +216,28 @@ const hints = computed<DrawShape[]>(() => {
 })
 
 const me = computed(() => game.value?.me || undefined)
+const bar = (side: Color) => ({
+  game: game.value!,
+  side,
+  ms: clocks.value?.[side],
+  active: !game.value!.result && positions.value[last.value]!.turn === side,
+  captured: material.value.captured[side],
+  lead: side === 'white' ? material.value.lead : -material.value.lead,
+})
 const opening = computed(() => (game.value?.moves.length ?? 0) < 2)
 const offered = computed(() => game.value?.offer)
 const opponent = computed(() => (game.value ? playerName(game.value, opponentOf(game.value)) : ''))
 const againstEngine = computed(() => !!game.value && !(game.value.white.id && game.value.black.id))
 const canClaim = computed(() => !!game.value?.claim_at && game.value.claim_at * 1000 <= Date.now())
 
-const status = (g: Game) => {
-  if (g.result) return `${resultText(g)} ${g.reason ? t(`by_${g.reason}`) : ''}`
-  return myTurn(g) ? t('yourTurn') : t('theirTurn', playerName(g, g.moves.length % 2 ? g.black : g.white))
-}
+const reason = (g: Game) => (g.reason ? t(`by_${g.reason}`) : '')
+/** Won and lost have a color, next to the words. */
+const tone = computed(() => {
+  const { result, me } = game.value!
+  if (!result || result === '*') return ''
+  if (!me || result === '1/2-1/2') return 'bg-muted'
+  return (result === '1-0') === (me === 'white') ? 'bg-success/12' : 'bg-destructive/10'
+})
 
 const resigning = ref(false)
 const [acting, action] = useBusy((method: string, path: string) => act(method, path))
@@ -224,7 +257,33 @@ const [exporting, exportPgn] = useBusy(async () => {
   const { pgn } = await api<{ pgn: string }>('GET', `/games/${id}/pgn`)
   saveFile(pgn, `checkmate-${id}.pgn`)
 })
+const canRematch = computed(() => !!game.value?.result && !!me.value && !opponentOf(game.value).deleted)
+
+/** What can be done with the whole game. Buttons next to the board, a menu below it. */
+const actions = computed(() => {
+  if (!game.value) return []
+  if (game.value.result) return [{ icon: Download, label: t('downloadPgn'), busy: exporting.value, run: exportPgn }]
+  if (!me.value) return []
+  const busy = acting.value
+  if (opening.value) return [{ icon: X, label: t('abort'), busy, run: () => action('POST', '/abort') }]
+  const resign = { icon: Flag, label: t('resign'), busy, run: () => (resigning.value = true) }
+  if (againstEngine.value || offered.value) return [resign]
+  return [{ icon: Handshake, label: t('offerDraw'), busy, run: () => action('POST', '/draw') }, resign]
+})
+
 const say = (text: string) => act('POST', '/messages', { text, ply: ply.value })
+const chatting = computed(() => !!me.value && !againstEngine.value)
+/** Next to the board there is only room for the moves or the chat. Below it, both are there. */
+const tab = ref<'moves' | 'chat'>('moves')
+const chat = useTemplateRef('chat')
+/** How many messages I have seen, for each game. */
+const seen = useLocalStorage<Record<string, number>>('chat-seen', {})
+const unread = computed(() => {
+  const g = game.value
+  if (!g?.me) return 0
+  return g.messages.slice(seen.value[id] ?? 0).filter((m) => m.user !== g[g.me as 'white' | 'black'].id).length
+})
+const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', unread.value)}` : t('chat')))
 </script>
 
 <template>
@@ -237,197 +296,300 @@ const say = (text: string) => act('POST', '/messages', { text, ply: ply.value })
     <PageHeader :title="t('board')" class="sr-only" />
     <PageSkeleton :failed="failed" @retry="load" />
   </template>
-  <div v-else class="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+  <div
+    v-else
+    class="grid grid-cols-[minmax(0,1fr)] justify-center gap-x-6 gap-y-2 max-md:-mt-3 lg:grid-cols-[minmax(0,max(20rem,calc(100dvh-10.5rem)))_var(--panel)] lg:[--panel:20rem] xl:[--panel:22rem] min-[90rem]:[--panel:24rem]"
+  >
     <h1 class="sr-only">{{ versus }}</h1>
     <!-- As large as the window allows, so that the board and both clocks are visible together. -->
-    <div class="mx-auto w-full max-w-[max(17rem,calc(100dvh-14rem))] lg:max-w-[max(20rem,calc(100dvh-9.5rem))]">
-      <PlayerBar
-        :game="game"
-        :side="other(orientation)"
-        :ms="clocks?.[other(orientation)]"
-        :active="!game.result && position.turn === other(orientation) && ply === last"
-      />
-      <div class="my-1.5 flex gap-2">
-        <div
-          v-if="evaluation"
-          class="relative w-3 shrink-0 overflow-hidden rounded-sm bg-neutral-800 ring-1 ring-foreground/20"
-          role="img"
-          :aria-label="`${t('evaluation')}: ${evaluationText(evaluation, game.reason === 'checkmate' && ply === last)}`"
-        >
+    <div class="max-md:-mx-4">
+      <div class="mx-auto w-full max-w-[max(17rem,calc(100dvh-14rem))] lg:max-w-none">
+        <PlayerBar v-bind="bar(other(orientation))" class="max-md:px-3" />
+        <div class="relative my-2">
+          <!-- In the space around the board, so that the board keeps its size: above it on phones, else beside it. -->
           <div
-            class="absolute inset-x-0 bg-white transition-[height] duration-500 motion-reduce:transition-none"
-            :class="orientation === 'white' ? 'bottom-0' : 'top-0'"
-            :style="{ height: `${whiteChance(evaluation) * 100}%` }"
-          />
-        </div>
-        <ChessBoard
-          ref="board"
-          v-model:shapes="shapes"
-          :position="position"
-          :orientation="orientation"
-          :movable="movable"
-          :hints="hints"
-          :drawing="drawing"
-          :keep="keeps"
-          class="min-w-0 flex-1"
-          @move="move"
-        >
-          <div
-            v-if="promoting"
-            class="absolute inset-0 z-20 flex items-center justify-center bg-black/40"
-            role="dialog"
-            :aria-label="t('promote')"
-            @click.self="cancelPromotion"
-            @keydown.esc="cancelPromotion"
+            v-if="evaluation"
+            class="absolute inset-x-0 -top-1.5 h-1.5 overflow-hidden bg-neutral-800 ring-1 ring-foreground/20 md:inset-y-0 md:right-auto md:-left-5 md:h-full md:w-3 md:rounded-sm"
+            role="img"
+            :aria-label="`${t('evaluation')}: ${evaluationText(evaluation, game.reason === 'checkmate' && ply === last)}`"
           >
-            <div class="flex rounded-lg bg-popover p-1.5 shadow-lg">
-              <button
-                v-for="(p, i) in pieces"
-                :key="p.piece"
-                :ref="(e) => !i && (e as HTMLElement | null)?.focus()"
-                type="button"
-                class="cg-wrap relative size-14 rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:size-16"
-                :aria-label="t(p.role)"
-                @click="promote(p.piece)"
-              >
-                <component :is="'piece'" :class="[p.role, game.me]" class="promotion-piece" />
-              </button>
-            </div>
+            <div
+              class="absolute h-full w-(--white) bg-white transition-[width,height] duration-250 motion-reduce:transition-none md:h-(--white) md:w-full"
+              :class="orientation === 'white' ? 'bottom-0 left-0' : 'top-0 right-0'"
+              :style="{ '--white': `${whiteChance(evaluation) * 100}%` }"
+            />
           </div>
-        </ChessBoard>
+          <ChessBoard
+            ref="board"
+            v-model:shapes="shapes"
+            :position="position"
+            :orientation="orientation"
+            :movable="movable"
+            :hints="hints"
+            :drawing="drawing"
+            :keep="keeps"
+            class="md:[&_cg-board]:rounded-md"
+            @move="move"
+          >
+            <div
+              v-if="promoting"
+              class="absolute inset-0 z-20 flex items-center justify-center bg-black/40"
+              role="dialog"
+              :aria-label="t('promote')"
+              @click.self="cancelPromotion"
+              @keydown.esc="cancelPromotion"
+            >
+              <div class="flex rounded-lg bg-popover p-1.5 shadow-lg">
+                <button
+                  v-for="(p, i) in pieces"
+                  :key="p.piece"
+                  :ref="(e) => !i && (e as HTMLElement | null)?.focus()"
+                  type="button"
+                  class="cg-wrap relative size-14 rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:size-16"
+                  :aria-label="t(p.role)"
+                  @click="promote(p.piece)"
+                >
+                  <component :is="'piece'" :class="[p.role, game.me]" class="promotion-piece" />
+                </button>
+              </div>
+            </div>
+            <div
+              v-if="ended && ply === last"
+              class="absolute inset-0 z-20 flex animate-in items-center justify-center bg-black/30 p-4 delay-500 duration-200 fill-mode-backwards fade-in motion-reduce:animate-none md:rounded-md"
+              @click.self="ended = false"
+            >
+              <section :aria-label="t('result')" class="w-full max-w-80 rounded-lg bg-popover p-5 shadow-lg">
+                <p class="text-2xl font-semibold tracking-tight wrap-anywhere">{{ resultText(game) }}</p>
+                <p class="mb-4 text-muted-foreground">{{ reason(game) }}</p>
+                <GameResult :game="game" :analysis="analysis" />
+                <div class="mt-5 grid gap-2">
+                  <Button v-if="canRematch" size="lg" :disabled="rematching || asked" @click="rematch">{{
+                    asked ? t('challengeTo', opponent) : t('rematch')
+                  }}</Button>
+                  <Button variant="secondary" size="lg" class="font-medium" @click="ended = false">{{
+                    t('lookAtGame')
+                  }}</Button>
+                </div>
+              </section>
+            </div>
+          </ChessBoard>
+        </div>
+        <PlayerBar v-bind="bar(orientation)" class="max-md:px-3" />
       </div>
-      <PlayerBar
-        :game="game"
-        :side="orientation"
-        :ms="clocks?.[orientation]"
-        :active="!game.result && position.turn === orientation && ply === last"
-      />
     </div>
 
-    <div class="grid content-start gap-4">
-      <div>
-        <p class="text-lg font-semibold" role="status">{{ status(game) }}</p>
-        <p class="text-sm text-muted-foreground">{{ gameText(game) }}</p>
-      </div>
-
-      <div v-if="me && !game.result && offered" class="rounded-lg border bg-card p-3 text-sm">
-        <p v-if="offered === me">{{ t('drawOffered') }}</p>
-        <template v-else>
-          <p class="mb-2 font-medium">{{ t('drawOffer', opponent) }}</p>
-          <div class="flex gap-2">
-            <Button :disabled="acting" @click="action('POST', '/draw')">{{ t('accept') }}</Button>
-            <Button variant="outline" :disabled="acting" @click="action('DELETE', '/draw')">{{ t('decline') }}</Button>
+    <div class="relative min-w-0 lg:min-h-[min(42rem,calc(100dvh-4rem))]">
+      <!-- One surface as high as the board and both players. Below the board, the controls come first. -->
+      <div
+        class="mx-auto flex max-w-[max(24rem,calc(100dvh-14rem))] flex-col gap-2 lg:absolute lg:inset-0 lg:max-w-none lg:gap-0 lg:overflow-hidden lg:rounded-lg lg:border lg:bg-card"
+      >
+        <div class="shrink-0 lg:border-b lg:p-3" :class="tone && [tone, 'max-lg:rounded-lg max-lg:p-3']">
+          <div class="flex items-start gap-2">
+            <div class="min-w-0 flex-1">
+              <p role="status" class="leading-6 font-semibold wrap-anywhere" :class="game.result && 'text-lg'">
+                <template v-if="game.result"
+                  >{{ resultText(game) }}{{ ' '
+                  }}<span class="block text-sm font-normal">{{ reason(game) }}</span></template
+                >
+                <span
+                  v-else-if="myTurn(game)"
+                  class="inline-block rounded-md bg-primary px-2 text-sm leading-6 text-primary-foreground"
+                  >{{ t('yourTurn') }}</span
+                >
+                <template v-else>{{
+                  t('theirTurn', playerName(game, game.moves.length % 2 ? game.black : game.white))
+                }}</template>
+              </p>
+              <p class="text-sm text-muted-foreground">{{ gameText(game) }}</p>
+            </div>
+            <div class="-mt-0.5 -mr-1.5 flex text-muted-foreground">
+              <Button
+                v-if="shapes.length"
+                variant="ghost"
+                size="icon"
+                :aria-label="t('clearDrawing')"
+                :title="t('clearDrawing')"
+                @click="shapes = []"
+                ><Eraser
+              /></Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                class="aria-pressed:bg-info aria-pressed:text-info-foreground"
+                :aria-label="t('draw')"
+                :title="t('draw')"
+                :aria-pressed="drawing"
+                @click="drawing = !drawing"
+                ><PenLine
+              /></Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                :aria-label="t('sound')"
+                :title="t('sound')"
+                :aria-pressed="sound"
+                @click="sound = !sound"
+                ><Volume2 v-if="sound" /><VolumeX v-else
+              /></Button>
+              <Button variant="ghost" size="icon" :aria-label="t('flip')" :title="t('flip')" @click="flipped = !flipped"
+                ><FlipVertical2
+              /></Button>
+            </div>
           </div>
-        </template>
-      </div>
-      <div v-if="me && !game.result && canClaim" class="rounded-lg border bg-card p-3 text-sm">
-        <p class="mb-2">{{ t('claimText') }}</p>
-        <Button :disabled="acting" @click="action('POST', '/claim')">{{ t('claimWin') }}</Button>
-      </div>
-
-      <div class="flex flex-wrap gap-2">
-        <template v-if="me && !game.result">
-          <Button v-if="opening" variant="outline" :disabled="acting" @click="action('POST', '/abort')"
-            ><X /> {{ t('abort') }}</Button
+          <GameResult v-if="game.result && game.result !== '*'" :game="game" :analysis="analysis" class="mt-2" />
+          <!-- The announcement on the board has the same button. -->
+          <Button
+            v-if="canRematch"
+            :variant="ended ? 'secondary' : 'default'"
+            class="mt-3 w-full"
+            :disabled="rematching || asked"
+            @click="rematch"
+            >{{ asked ? t('challengeTo', opponent) : t('rematch') }}</Button
           >
-          <template v-else>
-            <Button variant="outline" @click="resigning = true"><Flag /> {{ t('resign') }}</Button>
+          <p v-if="drawing" class="mt-2 text-sm text-muted-foreground">{{ t('drawHint') }}</p>
+          <div v-if="me && !game.result && offered" class="mt-3 text-sm">
+            <p v-if="offered === me">{{ t('drawOffered') }}</p>
+            <template v-else>
+              <p class="mb-2 font-medium">{{ t('drawOffer', opponent) }}</p>
+              <div class="flex gap-2">
+                <Button class="flex-1" :disabled="acting" @click="action('POST', '/draw')">{{ t('accept') }}</Button>
+                <Button class="flex-1" variant="secondary" :disabled="acting" @click="action('DELETE', '/draw')">{{
+                  t('decline')
+                }}</Button>
+              </div>
+            </template>
+          </div>
+          <div v-if="me && !game.result && canClaim" class="mt-3 text-sm">
+            <p class="mb-2">{{ t('claimText') }}</p>
+            <Button class="w-full" :disabled="acting" @click="action('POST', '/claim')">{{ t('claimWin') }}</Button>
+          </div>
+        </div>
+
+        <div v-if="chatting" class="flex shrink-0 gap-1 border-b p-1.5 max-lg:hidden">
+          <Button
+            v-for="(label, name) in { moves: t(game.result ? 'analysis' : 'moves'), chat: t('chat') }"
+            :key="name"
+            variant="ghost"
+            class="flex-1 text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground"
+            :aria-pressed="tab === name"
+            :aria-label="name === 'chat' ? chatLabel : undefined"
+            @click="tab = name"
+            >{{ label
+            }}<span
+              v-if="name === 'chat' && unread"
+              class="min-w-5 rounded-full bg-primary px-1.5 text-center text-xs leading-5 text-primary-foreground tabular-nums"
+              >{{ unread }}</span
+            ></Button
+          >
+        </div>
+
+        <div
+          class="flex min-h-0 flex-1 flex-col gap-2 lg:gap-0 lg:overflow-y-auto"
+          :class="chatting && tab === 'chat' && 'lg:hidden'"
+        >
+          <TrainerPanel
+            v-if="training && me"
+            class="shrink-0 lg:border-b lg:p-3"
+            :side="me"
+            :analysis="analysis"
+            :positions="positions"
+            :ply="ply"
+            :threats="threats"
+            :tip="ply === last ? tip : undefined"
+          />
+          <MoveList
+            v-model:ply="ply"
+            class="max-lg:border-y max-md:-mx-4 max-md:px-2 lg:min-h-32 lg:flex-[1_1_0]"
+            :positions="positions"
+            :marks="training && !shown.ratings ? undefined : analysis?.marks"
+          />
+          <AnalysisPanel
+            v-if="analysis && game.result && game.result !== '*'"
+            v-model:ply="ply"
+            v-model:show-best="showBest"
+            class="shrink-0 max-lg:pt-1 lg:border-t lg:p-3"
+            :game="game"
+            :analysis="analysis"
+            :positions="positions"
+          />
+          <TypedMove
+            v-if="me && !game.result"
+            class="shrink-0 lg:border-t lg:p-1.5"
+            :fen="position.fen"
+            :ready="!!movable && myTurn(game)"
+            @play="play"
+          />
+        </div>
+        <GameChat
+          v-if="chatting"
+          ref="chat"
+          class="min-h-0 flex-1"
+          :class="tab === 'moves' && 'lg:hidden'"
+          :game="game"
+          :positions="positions"
+          :send="say"
+          @jump="ply = $event"
+          @seen="seen = { ...seen, [id]: game.messages.length }"
+        />
+
+        <div class="shrink-0 max-lg:order-first lg:border-t lg:p-2">
+          <div class="flex gap-1.5">
+            <MoveNav v-model:ply="ply" :last="last" :short="training" />
+            <!-- As wide with every text, so that nothing moves under the finger. -->
             <Button
-              v-if="!againstEngine && !offered"
-              variant="outline"
-              :disabled="acting"
-              @click="action('POST', '/draw')"
-              ><Handshake /> {{ t('offerDraw') }}</Button
+              v-if="training && me"
+              variant="secondary"
+              class="flex-[2_1_6rem] px-0"
+              :disabled="!canAsk || asking || !!tip?.move"
+              @click="ask"
+              ><Lightbulb /> {{ t(!tip ? 'tip' : tip.from ? 'showMove' : 'showPiece') }}</Button
             >
-          </template>
-        </template>
-        <Button v-if="training && me" variant="outline" :disabled="takingBack || !canTakeBack" @click="takeBack"
-          ><Undo2 /> {{ t('takeBack') }}</Button
-        >
-        <Button
-          v-if="me && game.result && !opponentOf(game).deleted"
-          :disabled="rematching || asked"
-          @click="rematch"
-          >{{ asked ? t('challengeTo', opponent) : t('rematch') }}</Button
-        >
-        <Button v-if="game.result" variant="outline" :disabled="exporting" @click="exportPgn"
-          ><Download /> {{ t('downloadPgn') }}</Button
-        >
-        <div class="flex gap-2">
-          <Button variant="outline" size="icon" :aria-label="t('flip')" :title="t('flip')" @click="flipped = !flipped"
-            ><FlipVertical2
-          /></Button>
-          <Button
-            variant="outline"
-            size="icon"
-            :aria-label="t('sound')"
-            :title="t('sound')"
-            :aria-pressed="sound"
-            @click="sound = !sound"
-            ><Volume2 v-if="sound" /><VolumeX v-else
-          /></Button>
-          <Button
-            :variant="drawing ? 'default' : 'outline'"
-            size="icon"
-            :aria-label="t('draw')"
-            :title="t('draw')"
-            :aria-pressed="drawing"
-            @click="drawing = !drawing"
-            ><PenLine
-          /></Button>
-          <Button
-            v-if="shapes.length"
-            variant="outline"
-            size="icon"
-            :aria-label="t('clearDrawing')"
-            :title="t('clearDrawing')"
-            @click="shapes = []"
-            ><Eraser
-          /></Button>
+            <Button
+              v-if="training && me"
+              variant="secondary"
+              class="flex-1 px-0"
+              :aria-label="t('takeBack')"
+              :title="t('takeBack')"
+              :disabled="takingBack || !canTakeBack"
+              @click="takeBack"
+              ><Undo2
+            /></Button>
+            <Button
+              v-if="chatting"
+              variant="secondary"
+              class="relative flex-1 px-0 lg:hidden"
+              :aria-label="chatLabel"
+              @click="(chat!.$el as HTMLElement).scrollIntoView({ block: 'center' })"
+              ><MessageSquare /><span
+                v-if="unread"
+                class="absolute -top-1 -right-1 min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 text-primary-foreground tabular-nums"
+                >{{ unread }}</span
+              ></Button
+            >
+            <DropdownMenu v-if="actions.length">
+              <DropdownMenuTrigger as-child>
+                <Button variant="secondary" class="flex-1 px-0 lg:hidden" :aria-label="t('more')"><Ellipsis /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" class="w-56">
+                <DropdownMenuItem v-for="a in actions" :key="a.label" :disabled="a.busy" @select="a.run()"
+                  ><component :is="a.icon" /> {{ a.label }}</DropdownMenuItem
+                >
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <div v-if="actions.length" class="mt-1 flex justify-center gap-1 max-lg:hidden">
+            <Button
+              v-for="a in actions"
+              :key="a.label"
+              variant="ghost"
+              class="text-muted-foreground"
+              :disabled="a.busy"
+              @click="a.run()"
+              ><component :is="a.icon" /> {{ a.label }}</Button
+            >
+          </div>
         </div>
       </div>
-      <p v-if="drawing" class="text-sm text-muted-foreground">{{ t('drawHint') }}</p>
-
-      <TrainerPanel
-        v-if="training && me"
-        :side="me"
-        :analysis="analysis"
-        :positions="positions"
-        :ply="ply"
-        :threats="threats"
-        :tip="ply === last ? tip : undefined"
-        :can-ask="canAsk && !asking"
-        @ask="ask"
-      />
-      <MoveList
-        v-model:ply="ply"
-        :positions="positions"
-        :marks="training && !shown.ratings ? undefined : analysis?.marks"
-      />
-      <form v-if="movable && myTurn(game)" class="grid gap-1.5" @submit.prevent="playTyped">
-        <div class="flex gap-2">
-          <Input
-            v-model="typed"
-            autocomplete="off"
-            autocapitalize="none"
-            spellcheck="false"
-            :aria-label="t('typeMove')"
-            :placeholder="t('typeMove')"
-            :aria-invalid="typedWrong || undefined"
-          />
-          <Button type="submit" variant="outline" :disabled="!typed.trim()">{{ t('playMove') }}</Button>
-        </div>
-        <p v-if="typedWrong" class="text-sm text-destructive" role="alert">{{ errorText('illegal_move') }}</p>
-      </form>
-      <AnalysisPanel
-        v-if="analysis && game.result && game.result !== '*'"
-        v-model:ply="ply"
-        v-model:show-best="showBest"
-        :game="game"
-        :analysis="analysis"
-        :positions="positions"
-      />
-      <GameChat v-if="me && !againstEngine" :game="game" :positions="positions" :send="say" @jump="ply = $event" />
     </div>
     <ConfirmDialog
       v-model:open="resigning"

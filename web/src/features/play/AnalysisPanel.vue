@@ -13,7 +13,7 @@ const props = defineProps<{ game: Game; analysis: Analysis; positions: Position[
 const ply = defineModel<number>('ply', { required: true })
 const showBest = defineModel<boolean>('showBest', { required: true })
 
-const HEIGHT = 96
+const HEIGHT = 80
 const box = useTemplateRef('box')
 const { width } = useElementSize(box)
 
@@ -52,33 +52,17 @@ const verdict = computed(() => {
   if (!mark) return undefined
   return { mark, better: isBad(mark) && best ? t('bestWas', sanOf(props.positions[ply.value - 1]!.fen, best)) : '' }
 })
-const count = (side: 0 | 1, mark: string) => props.analysis.marks.filter((m, i) => m === mark && i % 2 === side).length
-const rows = [
-  { mark: 'brilliant', label: 'brilliant' },
-  { mark: 'great', label: 'greatMoves' },
-  { mark: 'best', label: 'bestMoves' },
-  { mark: 'inaccuracy', label: 'inaccuracies' },
-  { mark: 'mistake', label: 'mistakes' },
-  { mark: 'blunder', label: 'blunders' },
-] as const
+const count = (side: number, mark: string) => props.analysis.marks.filter((m, i) => m === mark && i % 2 === side).length
+const kinds = ['brilliant', 'great', 'best', 'inaccuracy', 'mistake', 'blunder'] as const
 </script>
 
 <template>
-  <section class="rounded-lg border bg-card p-3 text-sm">
-    <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
-      <h2 class="font-medium">{{ t('analysis') }}</h2>
-      <span class="text-muted-foreground tabular-nums">{{ label }}</span>
-    </div>
-    <div v-if="!done" class="mb-3">
-      <p class="mb-1.5 text-muted-foreground" role="status">
-        {{ t('analysing', evaluations.length, analysis.total) }}
-      </p>
-      <progress
-        class="h-1.5 w-full accent-info"
-        :value="evaluations.length"
-        :max="analysis.total"
-        :aria-label="t('analysis')"
-      />
+  <section class="grid gap-2 text-sm" :aria-label="t('analysis')">
+    <div class="flex min-h-6 items-center justify-between gap-3">
+      <span class="font-medium tabular-nums">{{ label }}</span>
+      <Label for="best" class="gap-2 font-normal text-muted-foreground"
+        >{{ t('showBest') }}<Switch id="best" v-model="showBest"
+      /></Label>
     </div>
     <div
       ref="box"
@@ -112,41 +96,47 @@ const rows = [
         />
       </svg>
     </div>
-    <p v-if="verdict" class="mt-2 flex items-center gap-2">
-      <MarkIcon :mark="verdict.mark" named class="size-5" />
-      <span
-        ><span class="font-semibold">{{ t(verdict.mark) }}</span
-        ><template v-if="verdict.better">. {{ verdict.better }}</template></span
-      >
+    <!-- Always there, so that nothing jumps from move to move. -->
+    <p class="flex min-h-6 items-center gap-2">
+      <template v-if="verdict">
+        <MarkIcon :mark="verdict.mark" named class="size-5" />
+        <span
+          ><span class="font-semibold">{{ t(verdict.mark) }}</span
+          ><template v-if="verdict.better">. {{ verdict.better }}</template></span
+        >
+      </template>
     </p>
-    <table v-if="done" class="mt-3 w-full table-fixed">
+    <table v-if="done" class="w-full table-fixed">
       <thead>
-        <tr class="text-left">
-          <td class="w-1/2" />
-          <th scope="col" class="truncate pb-1 font-medium">{{ playerName(game, game.white) }}</th>
-          <th scope="col" class="truncate pb-1 font-medium">{{ playerName(game, game.black) }}</th>
+        <tr>
+          <td />
+          <th v-for="kind in kinds" :key="kind" scope="col" class="w-9 pb-1">
+            <MarkIcon :mark="kind" class="mx-auto size-5" />
+          </th>
         </tr>
       </thead>
       <tbody class="tabular-nums">
-        <tr>
-          <th scope="row" class="py-0.5 text-left font-normal text-muted-foreground">{{ t('accuracy') }}</th>
-          <td class="font-medium">{{ Math.round(analysis.white) }} %</td>
-          <td class="font-medium">{{ Math.round(analysis.black) }} %</td>
-        </tr>
-        <tr v-for="r in rows" :key="r.mark">
-          <th scope="row" class="py-0.5 text-left font-normal text-muted-foreground">
-            <span class="flex items-center gap-1.5"
-              ><MarkIcon :mark="r.mark" named class="size-4" />{{ t(r.label) }}</span
-            >
-          </th>
-          <td>{{ count(0, r.mark) }}</td>
-          <td>{{ count(1, r.mark) }}</td>
+        <tr v-for="(side, i) in ['white', 'black'] as const" :key="side">
+          <th scope="row" class="truncate py-0.5 text-left font-normal">{{ playerName(game, game[side]) }}</th>
+          <td
+            v-for="kind in kinds"
+            :key="kind"
+            class="text-center"
+            :class="count(i, kind) ? 'font-medium' : 'text-muted-foreground'"
+          >
+            {{ count(i, kind) }}
+          </td>
         </tr>
       </tbody>
     </table>
-    <div class="mt-3 flex items-center justify-between gap-3">
-      <Label for="best">{{ t('showBest') }}</Label>
-      <Switch id="best" v-model="showBest" />
+    <div v-else class="grid min-h-18 content-center gap-1.5">
+      <p class="text-muted-foreground" role="status">{{ t('analysing', evaluations.length, analysis.total) }}</p>
+      <progress
+        class="h-1.5 w-full appearance-none overflow-hidden rounded-sm bg-muted [&::-moz-progress-bar]:bg-info [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-info"
+        :value="evaluations.length"
+        :max="analysis.total"
+        :aria-label="t('analysis')"
+      />
     </div>
   </section>
 </template>

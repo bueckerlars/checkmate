@@ -1,10 +1,22 @@
+import type { Page } from '@playwright/test'
 import { api, drag, expect, expectLast, friends, move, register, startGame, test } from './fixtures'
+
+/** Something to do with the whole game: a button next to the board, or in the menu below it. */
+async function act(page: Page, name: string) {
+  const more = page.getByRole('button', { name: 'More actions' })
+  await expect(page.getByRole('button', { name }).or(more)).toBeVisible()
+  if (await more.isVisible()) {
+    await more.click()
+    await page.getByRole('menuitem', { name }).click()
+  } else await page.getByRole('button', { name }).click()
+}
 
 test('two friends play a game from the challenge to the analysis', async ({
   page,
   browser,
   baseURL,
   contextOptions,
+  isMobile,
 }) => {
   const { other } = await friends(page, browser, baseURL, contextOptions)
 
@@ -27,9 +39,17 @@ test('two friends play a game from the challenge to the analysis', async ({
   await move(other, 'e7e5', 'black')
   await expectLast(page, 'e5')
 
+  await other.getByRole('button', { name: 'Chat' }).click()
   await other.getByLabel('Write a message').fill('Are you sure?')
   await other.getByRole('button', { name: 'Send' }).click()
+  // On a phone the chat is below the moves and may be in view already.
+  if (!isMobile) {
+    await other.getByRole('button', { name: 'Moves' }).click()
+    await page.getByRole('button', { name: 'Chat, 1 new' }).click()
+  }
   await expect(page.getByText('Are you sure?')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Chat', exact: true })).toBeVisible() // nothing new any more
+  if (!isMobile) await page.getByRole('button', { name: 'Moves' }).click()
 
   await move(page, 'g2g4', 'white')
   await expectLast(other, 'g4')
@@ -38,11 +58,24 @@ test('two friends play a game from the challenge to the analysis', async ({
   await expect(page.getByText('You lost by checkmate')).toBeVisible()
   await expect(page.getByText('(-20)')).toBeVisible()
 
+  // The announcement covers the board only until it has been read.
+  const announcement = page.getByRole('region', { name: 'Result' })
+  await expect(announcement).toContainText('1180')
+  await expect(announcement.getByRole('button', { name: 'Rematch' })).toBeVisible()
+  await announcement.getByRole('button', { name: 'Look at the game' }).click()
+  await expect(announcement).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByText('You lost by checkmate')).toBeVisible()
+  await expect(announcement).toHaveCount(0)
+
   // The message leads back to its position.
+  await page.getByRole('button', { name: 'Chat' }).click()
   await page.getByRole('button', { name: 'At 1… e5' }).click()
+  if (!isMobile) await page.getByRole('button', { name: 'Analysis' }).click()
   await expect(page.getByRole('button', { name: 'e5', exact: true })).toHaveAttribute('aria-current', 'true')
 
-  await expect(page.getByRole('rowheader', { name: 'Accuracy' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('columnheader', { name: 'Blunder' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('definition').filter({ hasText: /^anna\s*\d+ %\s*ben\s*\d+ %$/ })).toBeVisible()
   await page.getByRole('button', { name: /^g4/ }).click()
   await expect(page.getByText('Blunder. ')).toBeVisible()
 
@@ -82,11 +115,12 @@ test('plays against Stockfish', async ({ page }) => {
   await page.getByRole('button', { name: 'Play move' }).click()
   await expect(page.getByRole('region', { name: 'Moves' }).getByRole('listitem').getByRole('button')).toHaveCount(2)
 
-  await page.getByRole('button', { name: 'Resign' }).click()
+  await act(page, 'Resign')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Resign' }).click()
   await expect(page.getByText('You lost by resignation')).toBeVisible()
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download PGN' }).click()
+  await page.getByRole('button', { name: 'Look at the game' }).click()
+  await act(page, 'Download PGN')
   expect((await download).suggestedFilename()).toBe('checkmate-1.pgn')
 
   // The same again with one click.
@@ -128,17 +162,17 @@ test('the trainer judges every move during the game', async ({ page }) => {
   await expect(trainer).toContainText('Your moves are judged here.')
   await expect(page.getByRole('img', { name: /^Evaluation: / })).toBeVisible()
   const drawn = page.locator('main .cg-shapes :is(circle, line, path)[stroke="#15781B"]')
-  await trainer.getByRole('button', { name: 'Hint' }).click()
-  await expect(trainer.getByRole('button', { name: 'Show the piece' })).toBeVisible()
+  await page.getByRole('button', { name: 'Hint' }).click()
+  await expect(page.getByRole('button', { name: 'Show the piece' })).toBeVisible()
   await expect(drawn).toHaveCount(0)
-  await trainer.getByRole('button', { name: 'Show the piece' }).click()
+  await page.getByRole('button', { name: 'Show the piece' }).click()
   await expect(trainer).toContainText(/Move the piece on [a-h][12]\./)
   await expect(page.locator('main .cg-shapes circle[stroke="#15781B"]')).toHaveCount(1)
-  await trainer.getByRole('button', { name: 'Show the move' }).click()
+  await page.getByRole('button', { name: 'Show the move' }).click()
   await expect(trainer).toContainText(/Play \S+\./)
   await expect(page.locator('main .cg-shapes :is(line, path)[marker-end]')).toHaveCount(1)
   await move(page, 'g2g4', 'white')
-  await expect(trainer.getByRole('button', { name: 'Hint' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hint' })).toBeVisible()
   await expect(drawn).toHaveCount(0)
   await expect(trainer).toContainText(/1\. g4.*(Inaccuracy|Mistake|Blunder).* was best/)
   await expect(page.getByRole('region', { name: 'Moves' }).getByRole('listitem').getByRole('button')).toHaveCount(2)
@@ -162,9 +196,9 @@ test('the trainer judges every move during the game', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Moves' }).getByRole('listitem').getByRole('button')).toHaveCount(2)
   await expect(page.locator('main .cg-shapes [stroke="#003088"]')).toHaveCount(0) // no tip for the next move
 
-  await page.getByRole('button', { name: 'Resign' }).click()
+  await act(page, 'Resign')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Resign' }).click()
-  await expect(page.getByRole('rowheader', { name: 'Accuracy' })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Blunder' })).toBeVisible({ timeout: 30_000 })
   await expect(trainer).toHaveCount(0)
 })
 
@@ -218,7 +252,7 @@ test('premove, promotion and draw offer', async ({ page, browser, baseURL, conte
   await expectLast(page, 'g6')
   await expect(page.getByRole('button', { name: 'bxa8=N' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Offer draw' }).click()
+  await act(page, 'Offer draw')
   await expect(other.getByText('anna offers a draw.')).toBeVisible()
   await other.getByRole('button', { name: 'Accept' }).click()
   await expect(page.getByText('Draw by agreement')).toBeVisible()
