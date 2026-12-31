@@ -53,8 +53,17 @@ test('two friends play a game from the challenge to the analysis', async ({
   await expect(page.getByText('Your turn').or(page.getByText('ben to move'))).toBeVisible()
 
   await page.goto('/games')
-  await expect(page.getByText('anna against ben')).toBeVisible()
-  await expect(page.getByText('1180')).toBeVisible()
+  await expect(
+    page.getByRole('link', {
+      name: /ben.*Lost by checkmate.*−20.*White.*5\+0|ben.*Lost by checkmate.*White.*5\+0, Rated.*2 moves.*−20/,
+    }),
+  ).toBeVisible()
+  await expect(page.getByText('1180', { exact: true })).toBeVisible()
+  await expect(page.getByRole('slider', { name: 'Rating over time' })).toHaveAttribute('aria-valuetext', /^1180 on /)
+  // Someone else's games are told from their side.
+  await other.goto('/friends')
+  await other.getByRole('link', { name: 'anna' }).click()
+  await expect(other.getByRole('link', { name: /ben.*Lost by checkmate/ })).toBeVisible()
 })
 
 test('plays against Stockfish', async ({ page }) => {

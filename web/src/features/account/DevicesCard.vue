@@ -57,7 +57,7 @@ const name = (d: Device) =>
       <ul class="grid grid-cols-[minmax(0,1fr)] gap-3">
         <li v-for="d in devices" :key="d.id" class="flex min-h-9 items-center gap-2">
           <div class="min-w-0 flex-1">
-            <p class="truncate">{{ name(d) }}</p>
+            <p class="truncate font-medium">{{ name(d) }}</p>
             <p class="text-xs text-muted-foreground">
               {{ d.current ? t('thisDevice') : t('lastUsed', hourText(d.last_used)) }}
             </p>
