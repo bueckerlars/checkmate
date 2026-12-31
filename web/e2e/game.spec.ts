@@ -9,12 +9,11 @@ test('two friends play a game from the challenge to the analysis', async ({
   const { other } = await friends(page, browser, baseURL, contextOptions)
 
   await page.goto('/')
-  await page.getByRole('button', { name: 'New game' }).first().click()
-  await page.getByRole('combobox', { name: 'Opponent' }).click()
-  await page.getByRole('option', { name: 'ben (1200)' }).click()
+  await page.getByRole('button', { name: 'Play a friend' }).click()
+  await expect(page.getByRole('radio', { name: 'ben 1200' })).toBeChecked()
   await page.getByText('5+0', { exact: true }).click()
   await page.getByText('White', { exact: true }).click()
-  await page.getByRole('button', { name: 'Challenge', exact: true }).click()
+  await page.getByRole('button', { name: 'Challenge ben' }).click()
   await expect(page.getByText('Waiting for ben')).toBeVisible()
 
   await expect(other.getByText('anna challenges you')).toBeVisible()
@@ -54,13 +53,14 @@ test('two friends play a game from the challenge to the analysis', async ({
 
   await page.goto('/games')
   await expect(page.getByText('anna against ben')).toBeVisible()
-  await expect(page.getByText('1180')).toBeVisible()
+  await expect(page.getByRole('main').getByText('1180')).toBeVisible()
 })
 
 test('plays against Stockfish', async ({ page }) => {
   await register(page, 'anna')
-  await page.getByRole('button', { name: 'New game' }).first().click()
+  await page.getByRole('button', { name: 'Play Stockfish' }).click()
   await page.getByRole('slider', { name: 'Strength' }).fill('800')
+  await expect(page.getByText('Casual player')).toBeVisible()
   await expect(page.getByText('the strength is an estimate')).toBeVisible()
   await page.getByText('No limit', { exact: true }).click()
   await page.getByText('White', { exact: true }).click()
@@ -79,16 +79,41 @@ test('plays against Stockfish', async ({ page }) => {
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download PGN' }).click()
   expect((await download).suggestedFilename()).toBe('checkmate-1.pgn')
+
+  // The same again with one click.
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Stockfish 800, No limit Like last time, Not rated, You play White' }).click()
+  await expect(page).toHaveURL(/\/games\/2$/)
+})
+
+test('finds one of many friends', async ({ page, browser, baseURL }) => {
+  const { otherId } = await friends(page, browser, baseURL)
+  await page.route('**/api/lobby', async (route) => {
+    const response = await route.fetch()
+    const lobby = await response.json()
+    const more = Array.from({ length: 30 }, (_, i) => ({ id: 100 + i, username: `friend${i}`, rating: 1200, state: 'friend' })) // prettier-ignore
+    await route.fulfill({ response, json: { ...lobby, friends: [...more, ...lobby.friends] } })
+  })
+  await page.goto('/friends')
+  await page.getByRole('listitem').filter({ hasText: 'ben' }).getByRole('button', { name: 'Challenge' }).click()
+  await expect(page.getByRole('radio', { name: 'ben 1200' })).toBeFocused() // at the top, no matter how long the list is
+  await page.getByRole('searchbox', { name: 'Search friends' }).fill('FRIEND2')
+  await expect(page.getByRole('radio', { name: 'ben 1200' })).toHaveCount(0)
+  await page.getByRole('searchbox', { name: 'Search friends' }).press('Enter')
+  await page.getByRole('button', { name: 'Challenge ben' }).click()
+  await expect(page.getByText('Challenge sent to ben')).toBeVisible()
+  const { challenges } = await api(page, 'GET', '/lobby')
+  expect(challenges.map((c: { to: number }) => c.to)).toEqual([otherId])
 })
 
 test('the trainer judges every move during the game', async ({ page }) => {
   await register(page, 'anna')
-  await page.getByRole('button', { name: 'New game' }).first().click()
-  await page.getByText('Trainer mode', { exact: true }).click()
+  await page.getByRole('button', { name: 'Practice with the trainer' }).click()
+  await expect(page.getByRole('radio', { name: /^Trainer/ })).toBeChecked()
   await expect(page.getByRole('switch', { name: 'Rated' })).toBeDisabled()
   await page.getByText('No limit', { exact: true }).click()
   await page.getByText('White', { exact: true }).click()
-  await page.getByRole('button', { name: 'Start game' }).click()
+  await page.getByRole('button', { name: 'Start training' }).click()
 
   const trainer = page.getByRole('region', { name: 'Trainer mode' })
   await expect(trainer).toContainText('Your moves are judged here.')

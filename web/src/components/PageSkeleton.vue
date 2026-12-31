@@ -14,6 +14,6 @@ defineEmits<{ retry: [] }>()
   </EmptyState>
   <div v-else class="grid gap-4" role="status" aria-busy="true">
     <span class="sr-only">{{ t('loading') }}</span>
-    <div v-for="n in rows" :key="n" class="h-24 rounded-xl bg-muted" />
+    <div v-for="n in rows" :key="n" class="h-24 rounded-lg bg-muted" />
   </div>
 </template>
