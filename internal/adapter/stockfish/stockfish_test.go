@@ -46,7 +46,7 @@ func TestStockfish(t *testing.T) {
 	defer e.Close()
 	mateInOne := strings.Fields("f2f3 e7e5 g2g4")
 	got, err := e.Search(t.Context(), mateInOne, 0, 100*time.Millisecond)
-	if err != nil || got.Best != "d8h4" || got.Mate != 1 || got.Lead < 10 {
+	if err != nil || got.Best != "d8h4" || got.Mate != 1 || got.Lead < 10 || got.Line != "d8h4" {
 		t.Fatalf("%+v, %v", got, err)
 	}
 	if got, err = e.Search(t.Context(), append(mateInOne, "d8h4"), 0, 100*time.Millisecond); err != nil || got.Best != "" {

@@ -37,6 +37,7 @@ Play in minutes or over days, then look at the game together with Stockfish.
 - **Trainer mode**: a badge on the piece judges every move at once, from `!!` to `??`. An evaluation bar shows who is better, arrows show what your opponent threatens, and you can take moves back or ask for a hint in three steps: an idea, the piece, the move. Choose what you want to see. These games are not rated.
 - **Analysis without waiting**: the server analyses each game while it is still running and, outside trainer mode, shows nothing until it is over
 - Evaluation bar and graph, the best move as an arrow, inaccuracies, mistakes and blunders, and an accuracy for each side
+- **Game review**: walks through a finished game and stops at its best moves and worst mistakes. Arrows show why a move was good, such as a fork. After a mistake you can play the best move and see how the game would have gone on.
 - One Elo rating for games against people and against Stockfish, with a graph over time
 
 **Self-hosted**
@@ -199,3 +200,15 @@ This runs all checks, publishes the image for amd64 and arm64 to the GitHub regi
 [AGPL-3.0](LICENSE). You may use, change and share the app. If you let others use a changed version, also over a network, you must offer them its source code under the same license.
 
 The image contains [Stockfish](https://github.com/official-stockfish/Stockfish) as a separate program under the GPL-3.0, with its license and the link to its source in `/usr/share/doc/stockfish/`. The board is [Chessground](https://github.com/lichess-org/chessground) by Lichess, also under the GPL-3.0.
+
+The pieces in `web/src/assets/pieces/` come from the collection of Lichess:
+
+| Pieces               | Author                                                            | License                                                  |
+| -------------------- | ----------------------------------------------------------------- | -------------------------------------------------------- |
+| Merida               | Armando Hernandez Marroquin                                       | GPL-2.0 or later                                         |
+| Classic (`cburnett`) | [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) | GPL-2.0 or later                                         |
+| Chessnut             | [Alexis Luengas](https://github.com/LexLuengas/chessnut-pieces)   | [Apache-2.0](web/src/assets/pieces/chessnut/LICENSE.txt) |
+| MPChess              | [Maxime Chupin](https://github.com/chupinmaxime)                  | GPL-3.0 or later                                         |
+| Celtic               | [Maurizio Monge](https://github.com/maurimo/chess-art)            | [MIT](web/src/assets/pieces/celtic/LICENSE)              |
+
+The move sounds in `web/src/assets/` are cut from the recording [chess pieces.wav](https://freesound.org/people/simone_ds/sounds/366065/) by simone_ds on Freesound, released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).

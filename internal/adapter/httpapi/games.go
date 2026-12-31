@@ -139,6 +139,15 @@ func getAnalysis(c *request) (any, error) {
 	}, nil
 }
 
+func getLine(c *request) (any, error) {
+	ply, err := strconv.Atoi(c.r.URL.Query().Get("ply"))
+	if err != nil {
+		return nil, domain.ErrInvalid
+	}
+	moves, err := c.app.Line(c.r.Context(), c.actor, c.pathID(), ply)
+	return map[string]any{"moves": moves}, err
+}
+
 func getHint(c *request) (any, error) {
 	level, _ := strconv.Atoi(c.r.URL.Query().Get("level")) // the least if it is missing
 	v, err := c.app.Hint(c.r.Context(), c.actor, c.pathID(), level)

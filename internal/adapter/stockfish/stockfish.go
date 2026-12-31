@@ -142,6 +142,9 @@ func (p *process) search(moves []string, elo int, think time.Duration) (e domain
 				hasSecond = true
 			} else {
 				readScore(words, &e)
+				if i := slices.Index(words, "pv"); i > 0 && !slices.Contains(words, "lowerbound") && !slices.Contains(words, "upperbound") {
+					e.Line = strings.Join(words[i+1:], " ")
+				}
 			}
 		case "bestmove":
 			if len(words) > 1 && words[1] != "(none)" {

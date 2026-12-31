@@ -1,11 +1,17 @@
 import { api, expect, friends, menu, openSettings, password, register, secondPage, test, userMenu } from './fixtures'
 
-test('nobody registers without an invite until the admin opens registration', async ({ page, browser, baseURL }) => {
+test('nobody registers without an invite until the admin opens registration', async ({
+  page,
+  browser,
+  baseURL,
+  isMobile,
+}) => {
   await register(page, 'anna')
   const guest = await secondPage(browser, baseURL)
   await guest.goto('/')
   await expect(guest.getByRole('button', { name: 'Log in', exact: true })).toBeVisible()
   await expect(guest.getByRole('link', { name: 'Create account' })).toHaveCount(0)
+  if (!isMobile) await expect(guest.getByLabel('Username')).toBeFocused() // a keyboard would cover the page
 
   await openSettings(page, 'Invite links')
   await page.getByRole('button', { name: 'New invite' }).click()

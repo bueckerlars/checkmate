@@ -5,7 +5,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import CopyField from '@/components/CopyField.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { api } from '@/lib/api'
 import { useBusy, useLoad } from '@/lib/busy'
@@ -45,13 +45,10 @@ async function revoke() {
 
 <template>
   <Card>
-    <CardHeader>
-      <CardTitle>{{ t('invites') }}</CardTitle>
-      <CardAction
-        ><Button variant="outline" :disabled="busy" @click="create"><Plus /> {{ t('newInvite') }}</Button></CardAction
+    <CardContent class="grid gap-2">
+      <Button variant="outline" class="mb-2 justify-self-start" :disabled="busy" @click="create"
+        ><Plus /> {{ t('newInvite') }}</Button
       >
-    </CardHeader>
-    <CardContent class="grid gap-1">
       <PageSkeleton v-if="!invites" :rows="1" :failed="failed" @retry="load" />
       <p v-else-if="!invites.length" class="text-muted-foreground">{{ t('noInvites') }}</p>
       <div v-for="i in invites" :key="i.id" class="flex items-center justify-between gap-2">

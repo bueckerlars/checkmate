@@ -63,9 +63,14 @@ const [muting, mute] = useBusy(async (kind: NoteKind, on: boolean) => {
       <CardDescription>{{ t('ntfyText') }}</CardDescription>
     </CardHeader>
     <CardContent class="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <Button v-if="!ntfy" class="justify-self-start" :disabled="switching" @click="switchNtfy(true)">{{
-        t('ntfyOn')
-      }}</Button>
+      <Button
+        v-if="!ntfy"
+        variant="outline"
+        class="justify-self-start"
+        :disabled="switching"
+        @click="switchNtfy(true)"
+        >{{ t('ntfyOn') }}</Button
+      >
       <template v-else>
         <div class="flex flex-col gap-4 sm:flex-row">
           <img :src="code" :alt="t('ntfyCode')" class="size-36 shrink-0 rounded-md" />
@@ -87,7 +92,7 @@ const [muting, mute] = useBusy(async (kind: NoteKind, on: boolean) => {
       <CardTitle>{{ t('events') }}</CardTitle>
       <CardDescription>{{ t('eventsText') }}</CardDescription>
     </CardHeader>
-    <CardContent class="grid gap-3">
+    <CardContent class="grid gap-3 pointer-coarse:gap-5">
       <div v-for="kind in noteKinds" :key="kind" class="flex items-center justify-between gap-4">
         <Label :for="`note-${kind}`" class="flex-1 py-1">{{ t(`note_${kind}`) }}</Label>
         <Switch

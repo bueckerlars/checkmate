@@ -12,6 +12,7 @@ type Evaluation struct {
 	Mate int     // moves until mate, negative if Black wins
 	Best string  // move as in e2e4, empty if the game is over
 	Lead float64 // chance to win in percent that the second best move would cost, 0 if there is none
+	Line string  // best play from here on, moves separated by spaces; not stored
 }
 
 // Mark says how good a move was.

@@ -28,6 +28,20 @@ export function replay(moves: string[]) {
   return [position(chess), ...moves.map((uci) => position(chess, chess.move(split(uci))))]
 }
 
+/** Who gives check to which king, and the king that won if it is mate. */
+export function checkOf({ fen, check }: Position) {
+  if (!check) return undefined
+  const chess = new Chess(fen)
+  const side = chess.turn()
+  const enemy = side === 'w' ? 'b' : 'w'
+  const king = chess.findPiece({ type: 'k', color: side })[0]!
+  return {
+    king,
+    from: chess.attackers(king, enemy),
+    winner: chess.isCheckmate() ? chess.findPiece({ type: 'k', color: enemy })[0]! : undefined,
+  }
+}
+
 /** Where each piece can go. */
 export function destinations(fen: string) {
   const dests = new Map<Key, Key[]>()
