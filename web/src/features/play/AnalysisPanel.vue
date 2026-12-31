@@ -25,8 +25,7 @@ const label = computed(() => {
   const i = shown.value
   const e = evaluations.value[i]
   if (!e) return ''
-  const mated = !!props.positions[i]!.move?.san.endsWith('#')
-  return `${i ? moveLabel(props.positions[i]!) : t('atStart')}: ${evaluationText(e, mated)}`
+  return `${i ? moveLabel(props.positions[i]!) : t('atStart')}: ${evaluationText(e, props.positions[i]!.mate)}`
 })
 
 /** How good the move on the board was, and what should have been played instead of a bad one. */

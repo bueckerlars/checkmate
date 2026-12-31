@@ -9,6 +9,7 @@ const (
 	MinRatedElo = 1320
 
 	MaxChallenges = 20 // open ones that one person sent
+	MaxImports    = 3  // of one person that still wait for their analysis
 )
 
 // Control is the time control. Without an initial time there is no limit.

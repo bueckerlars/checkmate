@@ -445,6 +445,7 @@ export const de: Messages = {
   timed_game_running: 'Jemand von euch spielt noch eine Partie mit Zeitlimit. Beendet erst diese.',
   illegal_move: 'Dieser Zug ist nicht möglich.',
   invalid_position: 'Diese Stellung ist nicht möglich.',
+  too_many_imports: 'Drei deiner Importe warten noch auf ihre Analyse. Versuch es gleich noch einmal.',
   game_too_long: 'Diese Partie ist zu lang. Es gehen bis zu 300 Züge pro Seite.',
   not_your_turn: 'Du bist nicht am Zug.',
   game_over: 'Die Partie ist zu Ende.',

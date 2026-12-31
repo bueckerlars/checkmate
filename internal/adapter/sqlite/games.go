@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"encoding/json"
 	"strings"
 
 	"checkmate/internal/domain"
@@ -74,8 +75,17 @@ func (t tx) RatingHistory(userID int64) ([]domain.RatingPoint, error) {
 }
 
 // NextToAnalyse prefers games in which someone is waiting for it.
-func (t tx) NextToAnalyse() (domain.Game, error) {
-	return get(t, gameFields, selectGame+`WHERE analysed <= plies AND (result != '*' OR reason = 'imported') ORDER BY trainer AND result = '' DESC, result = '', id LIMIT 1`)
+func (t tx) NextToAnalyse(except []int64) (domain.Game, error) {
+	ids, err := json.Marshal(append([]int64{}, except...)) // never null, which nothing is NOT IN
+	if err != nil {
+		return domain.Game{}, err
+	}
+	return get(t, gameFields, selectGame+`WHERE analysed <= plies AND (result != '*' OR reason = 'imported') AND id NOT IN (SELECT value FROM json_each(?))
+		ORDER BY trainer AND result = '' DESC, reason = 'imported', result = '', id LIMIT 1`, string(ids))
+}
+
+func (t tx) WaitingImports(userID int64) (int, error) {
+	return get(t, column[int], `SELECT count(*) FROM games WHERE analysed <= plies AND reason = 'imported' AND white_id = ?`, userID)
 }
 
 func (t tx) AddEvaluation(gameID int64, ply int, e domain.Evaluation) error {

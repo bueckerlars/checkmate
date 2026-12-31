@@ -104,8 +104,10 @@ type Games interface {
 	Record(userID int64) (domain.Record, error)
 	RatingHistory(userID int64) ([]domain.RatingPoint, error) // oldest first
 
-	// NextToAnalyse returns a game with a position that was not evaluated yet, finished games first.
-	NextToAnalyse() (domain.Game, error)
+	// NextToAnalyse returns a game with a position that was not evaluated yet, finished games first and
+	// imported ones last. It leaves out some games.
+	NextToAnalyse(except []int64) (domain.Game, error)
+	WaitingImports(userID int64) (int, error)                       // imported games that are not analysed yet
 	AddEvaluation(gameID int64, ply int, e domain.Evaluation) error // and counts it
 	DropEvaluations(gameID int64, from int) error                   // of this position and all after it
 	Evaluations(gameID int64) ([]domain.Evaluation, error)          // from the starting position on

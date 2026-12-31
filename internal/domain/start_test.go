@@ -16,6 +16,10 @@ func TestParseStart(t *testing.T) {
 		"4k3/8/8/8/8/8/4P3/4K3 w - e6 0 1":                               "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1",
 		"4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1":                              "4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1",
 		"4k3/8/8/8/3Pp3/8/8/4K3 b - d3 0 1":                              "4k3/8/8/8/3Pp3/8/8/4K3 b - d3 0 1",
+		"1QQ2K1k/Q3Q2p/Q5Q1/Q2Q4/Q4Q2/Q6Q/4Q3/1Q5Q b - - 0 1":            "invalid", // more moves than the library can hold
+		"4k3/pppppppp/8/8/8/8/PPPPPPPP/2QQK3 w - - 0 1":                  "invalid",
+		"4k3/pppppppp/8/8/8/8/PPPPPPP1/2QQK3 w - - 0 1":                  "4k3/pppppppp/8/8/8/8/PPPPPPP1/2QQK3 w - - 0 1",
+		"QQQQQQQQ/Q7/8/8/8/7k/8/K7 w - - 0 1":                            "invalid",
 		"nonsense":                                                       "invalid",
 		"4ké3/8/8/8/8/8/8/4K3 w - - 0 1":                                 "invalid",
 		"8/8/8/8/8/8/8/8 w - - 0 1":                                      "invalid", // no kings

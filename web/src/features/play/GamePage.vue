@@ -333,7 +333,7 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
           v-if="evaluation"
           class="absolute inset-x-0 -top-1.5 h-1.5 overflow-hidden bg-neutral-800 ring-1 ring-foreground/20 md:inset-y-0 md:right-auto md:-left-5 md:h-full md:w-3 md:rounded-sm"
           role="img"
-          :aria-label="`${t('evaluation')}: ${evaluationText(evaluation, !review.line.value && !!position.move?.san.endsWith('#'))}`"
+          :aria-label="`${t('evaluation')}: ${evaluationText(evaluation, !review.line.value && position.mate)}`"
         >
           <div
             class="absolute h-full w-(--white) bg-white transition-[width,height] duration-250 motion-reduce:transition-none md:h-(--white) md:w-full"

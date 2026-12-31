@@ -23,18 +23,18 @@ func ParseStart(fen string) (string, error) {
 		return "", ErrInvalidPosition
 	}
 	board := position.Board()
-	kings, pieces := map[chess.Color]int{}, map[chess.Color]int{}
+	count := map[chess.Piece]int{}
 	for square, piece := range board.SquareMap() {
-		pieces[piece.Color()]++
-		switch rank := square.Rank(); {
-		case piece.Type() == chess.King:
-			kings[piece.Color()]++
-		case piece.Type() == chess.Pawn && (rank == chess.Rank1 || rank == chess.Rank8):
+		count[piece]++
+		if rank := square.Rank(); piece.Type() == chess.Pawn && (rank == chess.Rank1 || rank == chess.Rank8) {
 			return "", ErrInvalidPosition
 		}
 	}
 	for _, c := range []chess.Color{chess.White, chess.Black} {
-		if kings[c] != 1 || pieces[c] > 16 {
+		of := func(t chess.PieceType) int { return count[chess.NewPiece(t, c)] }
+		// Every extra piece was a pawn. With more of them, the library runs out of space for the moves and panics.
+		promoted := max(of(chess.Queen)-1, 0) + max(of(chess.Rook)-2, 0) + max(of(chess.Bishop)-2, 0) + max(of(chess.Knight)-2, 0)
+		if of(chess.King) != 1 || of(chess.Pawn)+promoted > 8 {
 			return "", ErrInvalidPosition
 		}
 	}

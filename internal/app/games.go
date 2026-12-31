@@ -139,6 +139,13 @@ func (a *App) ImportGame(ctx context.Context, actor Actor, start string, moves [
 		return 0, err
 	}
 	id, err := query(ctx, a, func(tx Tx) (int64, error) {
+		waiting, err := tx.WaitingImports(actor.UserID)
+		if err != nil {
+			return 0, err
+		}
+		if waiting >= domain.MaxImports {
+			return 0, domain.ErrTooManyImports
+		}
 		if g.ID, err = tx.AddGame(g); err != nil {
 			return 0, err
 		}

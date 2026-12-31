@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -27,10 +28,16 @@ type client struct {
 	cookie *http.Cookie
 }
 
+// refused is a position that the engine cannot handle.
+const refused = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 77"
+
 // lazy is an engine that always plays the first legal move and sees no advantage.
 type lazy struct{}
 
 func (lazy) Search(_ context.Context, start string, moves []string, _ int, _ time.Duration) (domain.Evaluation, error) {
+	if start == refused {
+		return domain.Evaluation{}, errors.New("stockfish ended")
+	}
 	g := domain.Game{Start: start, Moves: moves}
 	legal, err := g.LegalMoves()
 	if err != nil || len(legal) == 0 {
@@ -513,4 +520,21 @@ func TestImport(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Error("the engine did not begin")
+}
+
+func TestImportsDoNotBlockTheAnalysis(t *testing.T) {
+	s := newServer(t)
+	anna, _ := s.signup("anna")
+	for range domain.MaxImports {
+		anna.call(200, "POST", "/games/import", obj{"start": refused})
+	}
+	anna.call(409, "POST", "/games/import", obj{"start": refused})
+	game := fmt.Sprintf("/games/%v", anna.call(200, "POST", "/games", obj{"elo": 1500, "trainer": true, "color": "white"})["game"])
+	for range 500 {
+		if length(anna.call(200, "GET", game+"/analysis", nil)["evaluations"]) == 1 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Error("the analysis is stuck")
 }

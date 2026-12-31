@@ -135,39 +135,56 @@ func (a *App) wakeAnalysis() {
 // watchAnalysis evaluates all positions one after the other, also those of running games. So little is
 // left to do when a game ends. Only the trainer shows it before, see Analysis.
 func (a *App) watchAnalysis() {
+	const pause = time.Minute
+	var failed []int64 // games that must not hold up the others
+	var retry time.Time
 	for {
-		err := a.analyseNext(a.life)
+		if time.Now().After(retry) {
+			failed = nil
+		}
+		id, err := a.analyseNext(a.life, failed)
 		var wait <-chan time.Time
+		wake := a.analyse
 		switch {
 		case a.life.Err() != nil:
 			return
 		case err == nil:
 			continue
-		case !errors.Is(err, domain.ErrNotFound):
-			slog.Error("analysis failed", "error", err)
-			wait = time.After(time.Minute)
-		}
-		if wait != nil {
-			select {
-			case <-wait:
-			case <-a.life.Done():
-				return
+		case errors.Is(err, domain.ErrNotFound):
+			if len(failed) > 0 {
+				wait = time.After(time.Until(retry))
 			}
-			continue
+		default:
+			slog.Error("analysis failed", "game", id, "error", err)
+			if id != 0 {
+				if len(failed) == 0 {
+					retry = time.Now().Add(pause)
+				}
+				failed = append(failed, id)
+				continue
+			}
+			wait, wake = time.After(pause), nil
 		}
 		select {
-		case <-a.analyse:
+		case <-wake:
+		case <-wait:
 		case <-a.life.Done():
 			return
 		}
 	}
 }
 
-func (a *App) analyseNext(ctx context.Context) error {
-	g, err := view(ctx, a, Tx.NextToAnalyse)
+// analyseNext evaluates one position and returns its game, or 0 if it did not get that far.
+func (a *App) analyseNext(ctx context.Context, except []int64) (int64, error) {
+	g, err := view(ctx, a, func(tx Tx) (domain.Game, error) { return tx.NextToAnalyse(except) })
 	if err != nil {
-		return err
+		return 0, err
 	}
+	return g.ID, a.analysePosition(ctx, g)
+}
+
+// analysePosition evaluates the next position of a game.
+func (a *App) analysePosition(ctx context.Context, g domain.Game) error {
 	ply := g.Analysed
 	e, err := a.analyst.Search(ctx, g.Start, g.Moves[:ply], 0, analysisTime)
 	if err != nil {

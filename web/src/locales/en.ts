@@ -441,6 +441,7 @@ export const en = {
   timed_game_running: 'One of you is still in a game with a time limit. Finish that one first.',
   illegal_move: 'This move is not possible.',
   invalid_position: 'This position is not possible.',
+  too_many_imports: 'Three of your imports are still waiting for their analysis. Try again in a moment.',
   game_too_long: 'This game is too long. The limit is 300 moves per side.',
   not_your_turn: 'It is not your turn.',
   game_over: 'The game is over.',

@@ -55,3 +55,14 @@ test('goes on from a position in which Black moves', async ({ page }) => {
   await act(page, 'Abort')
   await expect(page.getByText('Game aborted')).toBeVisible()
 })
+
+test('a position that is checkmate already is shown as such', async ({ page }) => {
+  await register(page, 'anna')
+  await page.goto('/games/import')
+  await page
+    .getByLabel('PGN', { exact: true })
+    .fill('[SetUp "1"]\n[FEN "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3"]\n\n*')
+  await page.getByRole('button', { name: 'Analyse' }).click()
+  await expect(page.getByRole('img', { name: 'Evaluation: #' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('region', { name: 'Analysis' })).toContainText('At the start: #')
+})

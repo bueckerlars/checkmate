@@ -8,6 +8,7 @@ export interface Position {
   fen: string
   turn: Color
   check: boolean
+  mate: boolean
   /** The move that led here; not for the starting position. */
   move?: Move
 }
@@ -19,6 +20,7 @@ const position = (chess: Chess, move?: Move): Position => ({
   fen: chess.fen(),
   turn: chess.turn() === 'w' ? 'white' : 'black',
   check: chess.inCheck(),
+  mate: chess.isCheckmate(),
   move,
 })
 

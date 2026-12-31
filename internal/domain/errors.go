@@ -53,6 +53,7 @@ var (
 
 	ErrInvalidPosition = Error{KindInvalid, "invalid_position"}
 	ErrGameTooLong     = Error{KindInvalid, "game_too_long"}
+	ErrTooManyImports  = Error{KindConflict, "too_many_imports"}
 	ErrIllegalMove     = Error{KindInvalid, "illegal_move"}
 	ErrNotYourTurn     = Error{KindConflict, "not_your_turn"}
 	ErrGameOver        = Error{KindConflict, "game_over"}
