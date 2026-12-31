@@ -9,6 +9,7 @@ import {
   Flag,
   FlipVertical2,
   Handshake,
+  House,
   Lightbulb,
   MessageSquare,
   PenLine,
@@ -389,6 +390,9 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
                 <Button v-else variant="secondary" size="lg" class="font-medium" @click="ended = false">{{
                   t('lookAtGame')
                 }}</Button>
+                <Button variant="ghost" size="lg" class="font-medium" as-child
+                  ><RouterLink to="/"><House /> {{ t('mainMenu') }}</RouterLink></Button
+                >
               </div>
             </section>
           </div>
@@ -404,7 +408,11 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
       :positions="track"
       :analysis="analysis"
       :played="positions[ply]!.move?.san ?? ''"
-    />
+    >
+      <Button v-if="canRematch" variant="secondary" class="flex-1" :disabled="rematching || asked" @click="rematch">{{
+        asked ? t('challengeTo', opponent) : t('rematch')
+      }}</Button>
+    </ReviewPanel>
     <div class="shrink-0 lg:border-b lg:p-3" :class="tone && [tone, 'max-lg:rounded-lg max-lg:p-3']">
       <div class="flex items-start gap-2">
         <div class="min-w-0 flex-1">
