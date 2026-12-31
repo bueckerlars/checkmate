@@ -149,9 +149,11 @@ test('the trainer shows threats', async ({ page }) => {
 
 test('moves make a sound that can be turned off', async ({ page }) => {
   await page.addInitScript(() => {
-    const start = OscillatorNode.prototype.start
-    OscillatorNode.prototype.start = function (at) {
-      document.documentElement.dataset.sounds = String(Number(document.documentElement.dataset.sounds ?? 0) + 1)
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (at) {
+      const heard = this.buffer?.getChannelData(0).some((sample) => Math.abs(sample) > 0.1)
+      const { dataset } = document.documentElement
+      if (heard) dataset.sounds = String(Number(dataset.sounds ?? 0) + 1)
       start.call(this, at)
     }
   })
