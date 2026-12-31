@@ -5,10 +5,10 @@ import { Button } from '@/components/ui/button'
 import { t } from '@/lib/i18n'
 
 /** `short` leaves out the ways to both ends. The keyboard and the list of moves still know them. */
-const props = defineProps<{ last: number; short?: boolean }>()
+const { first = 0, last } = defineProps<{ last: number; first?: number; short?: boolean }>()
 /** Moves on the board. */
 const ply = defineModel<number>('ply', { required: true })
-const go = (to: number) => (ply.value = Math.min(Math.max(to, 0), props.last))
+const go = (to: number) => (ply.value = Math.min(Math.max(to, first), last))
 
 useEventListener('keydown', (event) => {
   if (event.altKey || event.ctrlKey || event.metaKey) return
@@ -16,7 +16,7 @@ useEventListener('keydown', (event) => {
     (event.target as Element).closest?.('input, textarea, select, [role="dialog"], [role="alertdialog"], [role="menu"]')
   )
     return
-  const to = { ArrowLeft: ply.value - 1, ArrowRight: ply.value + 1, Home: 0, End: props.last }[event.key]
+  const to = { ArrowLeft: ply.value - 1, ArrowRight: ply.value + 1, Home: first, End: last }[event.key]
   if (to === undefined) return
   event.preventDefault()
   go(to)
@@ -28,16 +28,16 @@ useEventListener('keydown', (event) => {
     v-if="!short"
     variant="secondary"
     class="flex-1 px-0"
-    :disabled="!ply"
+    :disabled="ply === first"
     :aria-label="t('firstMove')"
     :title="t('firstMove')"
-    @click="go(0)"
+    @click="go(first)"
     ><ChevronFirst class="size-5"
   /></Button>
   <Button
     variant="secondary"
     class="flex-1 px-0"
-    :disabled="!ply"
+    :disabled="ply === first"
     :aria-label="t('previousMove')"
     :title="t('previousMove')"
     @click="go(ply - 1)"

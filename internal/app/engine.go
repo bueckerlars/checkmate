@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"time"
 
 	"checkmate/internal/domain"
@@ -196,6 +197,46 @@ func (a *App) Analysis(ctx context.Context, actor Actor, id int64) (AnalysisView
 		}
 		return
 	})
+}
+
+// lineLength is how many moves show why a move is best. It is odd, so the side that plays it also has the last word.
+const lineLength = 7
+
+// Line returns the best move after the first moves of a finished game and what would follow. It is searched on
+// demand, because only few positions need it.
+func (a *App) Line(ctx context.Context, actor Actor, id int64, ply int) ([]string, error) {
+	if a.analyst == nil {
+		return nil, domain.ErrNoEngine
+	}
+	var moves []string
+	var best string
+	err := a.store.InReadTx(ctx, func(tx Tx) error {
+		g, err := visibleGame(tx, actor, id)
+		if err != nil {
+			return err
+		}
+		if g.Running() {
+			return domain.ErrGameRunning
+		}
+		evaluations, err := tx.Evaluations(id)
+		if err != nil {
+			return err
+		}
+		if ply < 0 || ply >= len(evaluations) || evaluations[ply].Best == "" {
+			return domain.ErrNotFound
+		}
+		moves, best = g.Moves[:ply:ply], evaluations[ply].Best
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	e, err := a.analyst.Search(ctx, append(moves, best), 0, analysisTime) // after the best move, so that the line begins with it
+	if err != nil {
+		return nil, err
+	}
+	line := append([]string{best}, strings.Fields(e.Line)...)
+	return line[:min(len(line), lineLength)], nil
 }
 
 // HintView tells more with each level: what to look for, the piece to move, the move.

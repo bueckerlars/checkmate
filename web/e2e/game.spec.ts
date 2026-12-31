@@ -62,7 +62,7 @@ test('two friends play a game from the challenge to the analysis', async ({
   const announcement = page.getByRole('region', { name: 'Result' })
   await expect(announcement).toContainText('1180')
   await expect(announcement.getByRole('button', { name: 'Rematch' })).toBeVisible()
-  await announcement.getByRole('button', { name: 'Look at the game' }).click()
+  await announcement.getByRole('button', { name: 'Game review' }).click()
   await expect(announcement).toHaveCount(0)
   await page.reload()
   await expect(page.getByText('You lost by checkmate')).toBeVisible()
@@ -98,6 +98,35 @@ test('two friends play a game from the challenge to the analysis', async ({
   await expect(other.getByRole('link', { name: /ben.*Lost by checkmate/ })).toBeVisible()
 })
 
+test('the review explains good moves and mistakes', async ({ page, browser, baseURL }) => {
+  const { other, otherId } = await friends(page, browser, baseURL)
+  const game = await startGame(page, other, otherId)
+  const both = [page, other]
+  const line = ['b1c3', 'b8c6', 'c3b5', 'h7h6', 'b5c7', 'd8c7', 'e2e4', 'c7h2', 'h1h2']
+  for (const [i, m] of line.entries()) await api(both[i % 2]!, 'POST', `/games/${game}/moves`, { move: m, ply: i })
+  await api(other, 'POST', `/games/${game}/resign`)
+  await page.goto(`/games/${game}`)
+
+  await page.getByRole('button', { name: 'Game review' }).click()
+  const review = page.getByRole('region', { name: 'Game review' })
+  await expect(review).toContainText('The review stops at')
+  // Goes on by itself up to the first big mistake.
+  await expect(review).toContainText(/Mistake|Blunder/, { timeout: 30_000 })
+  await expect(review.getByRole('button', { name: 'Continue' })).toBeVisible()
+
+  await page.getByRole('button', { name: /^Qxh2/ }).click()
+  await expect(review).toContainText('Blunder')
+  await review.getByRole('button', { name: 'Show the best move' }).click()
+  await expect(review).toContainText('instead of Qxh2')
+  await expect(page.locator('main .cg-shapes [stroke="#003088"]')).toHaveCount(1)
+  await review.getByRole('button', { name: 'Play it' }).click()
+  await expect(review).toContainText(/4… \S+ 5\. \S+ \S+/, { timeout: 15_000 }) // and what follows
+  await review.getByRole('button', { name: 'Got it' }).click()
+  await expect(review).toContainText('5. Rxh2') // the real game goes on
+  await review.getByRole('button', { name: 'Close' }).click()
+  await expect(review).toHaveCount(0)
+})
+
 test('plays against Stockfish', async ({ page }) => {
   await register(page, 'anna')
   await page.getByRole('button', { name: 'Play Stockfish' }).click()
@@ -119,7 +148,7 @@ test('plays against Stockfish', async ({ page }) => {
   await page.getByRole('alertdialog').getByRole('button', { name: 'Resign' }).click()
   await expect(page.getByText('You lost by resignation')).toBeVisible()
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Look at the game' }).click()
+  await page.getByRole('region', { name: 'Result' }).getByRole('button', { name: 'Game review' }).click()
   await act(page, 'Download PGN')
   expect((await download).suggestedFilename()).toBe('checkmate-1.pgn')
 

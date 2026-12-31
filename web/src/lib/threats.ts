@@ -2,7 +2,7 @@ import { Chess, type Move } from 'chess.js'
 import { values } from './material'
 
 /** What a move wins in pawns if both sides then keep capturing on its square with their cheapest piece. */
-function gain(move: Move): number {
+export function gain(move: Move): number {
   const won = (move.captured ? values[move.captured] : 0) + (move.promotion ? values[move.promotion] - 1 : 0)
   const replies = new Chess(move.after).moves({ verbose: true }).filter((m) => m.to === move.to)
   if (!replies.length) return won

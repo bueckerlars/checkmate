@@ -5,6 +5,7 @@ import {
   Download,
   Ellipsis,
   Eraser,
+  Film,
   Flag,
   FlipVertical2,
   Handshake,
@@ -51,10 +52,12 @@ import { markShape } from './marks'
 import MoveList from './MoveList.vue'
 import MoveNav from './MoveNav.vue'
 import PlayerBar from './PlayerBar.vue'
+import ReviewPanel from './ReviewPanel.vue'
 import { shown } from './trainer'
 import TrainerPanel from './TrainerPanel.vue'
 import TypedMove from './TypedMove.vue'
 import { useGame } from './useGame'
+import { useReview } from './useReview'
 
 const id = Number(useRoute().params.id)
 const router = useRouter()
@@ -76,8 +79,13 @@ const ply = computed({
     ended.value = false
   },
 })
-const position = computed(() => positions.value[ply.value]!)
-const material = computed(() => materialOf(positions.value.slice(0, ply.value + 1)))
+const review = useReview(id, moves, positions, analysis, ply)
+/** What the board shows: the game, or the better line that the review plays instead. */
+const track = computed(() => review.line.value?.positions ?? positions.value)
+const at = review.at
+const position = computed(() => track.value[at.value]!)
+const material = computed(() => materialOf(track.value.slice(0, at.value + 1)))
+const canReview = computed(() => !!analysis.value && !!game.value?.result && last.value > 0)
 
 /** The game has just ended before my eyes. An old game opens without the big announcement. */
 const ended = ref(false)
@@ -93,7 +101,7 @@ useEventListener('keydown', (event) => {
 
 // Also when going through a game, but not when it opens.
 watch(
-  () => game.value && ply.value,
+  () => game.value && at.value,
   (now, before) => {
     if (before !== undefined && now === before + 1) playMove(position.value.move!).catch(console.error)
   },
@@ -163,6 +171,7 @@ const training = computed(() => !!game.value?.trainer && !game.value.result)
 const evaluation = computed(() => {
   if (training.value && !shown.value.bar) return undefined
   const known = analysis.value?.evaluations
+  if (review.line.value) return known?.[review.line.value.from] // the best play keeps what the position is worth
   // While the engine looks at a new move, the bar stays where it was.
   return known?.[ply.value] ?? (training.value ? (known?.at(-1) ?? { cp: 0, mate: 0, best: '' }) : undefined)
 })
@@ -200,6 +209,7 @@ const [asking, ask] = useBusy(async () => {
   if (asked === moves.value) tip.value = answer
 })
 const hints = computed<DrawShape[]>(() => {
+  if (review.on.value) return [...review.shapes.value, ...(review.line.value ? [] : badge.value)]
   if (training.value && ply.value === last.value) {
     const { from, move } = tip.value ?? { from: '', move: '' }
     return [
@@ -311,7 +321,7 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
             v-if="evaluation"
             class="absolute inset-x-0 -top-1.5 h-1.5 overflow-hidden bg-neutral-800 ring-1 ring-foreground/20 md:inset-y-0 md:right-auto md:-left-5 md:h-full md:w-3 md:rounded-sm"
             role="img"
-            :aria-label="`${t('evaluation')}: ${evaluationText(evaluation, game.reason === 'checkmate' && ply === last)}`"
+            :aria-label="`${t('evaluation')}: ${evaluationText(evaluation, !review.line.value && game.reason === 'checkmate' && ply === last)}`"
           >
             <div
               class="absolute h-full w-(--white) bg-white transition-[width,height] duration-250 motion-reduce:transition-none md:h-(--white) md:w-full"
@@ -366,7 +376,11 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
                   <Button v-if="canRematch" size="lg" :disabled="rematching || asked" @click="rematch">{{
                     asked ? t('challengeTo', opponent) : t('rematch')
                   }}</Button>
-                  <Button variant="secondary" size="lg" class="font-medium" @click="ended = false">{{
+                  <Button v-if="canReview" variant="secondary" size="lg" class="font-medium" @click="review.start"
+                    ><Film /> {{ t('gameReview') }}</Button
+                  >
+                  <!-- There is nothing to review without Stockfish or without a move. -->
+                  <Button v-else variant="secondary" size="lg" class="font-medium" @click="ended = false">{{
                     t('lookAtGame')
                   }}</Button>
                 </div>
@@ -383,6 +397,15 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
       <div
         class="mx-auto flex max-w-[max(24rem,calc(100dvh-14rem))] flex-col gap-2 lg:absolute lg:inset-0 lg:max-w-none lg:gap-0 lg:overflow-hidden lg:rounded-lg lg:border lg:bg-card"
       >
+        <ReviewPanel
+          v-if="review.on.value"
+          class="shrink-0 max-lg:order-first lg:border-b lg:p-3"
+          :review="review"
+          :positions="track"
+          :analysis="analysis"
+          :last="last"
+          :played="positions[ply]!.move?.san ?? ''"
+        />
         <div class="shrink-0 lg:border-b lg:p-3" :class="tone && [tone, 'max-lg:rounded-lg max-lg:p-3']">
           <div class="flex items-start gap-2">
             <div class="min-w-0 flex-1">
@@ -436,16 +459,26 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
               /></Button>
             </div>
           </div>
-          <GameResult v-if="game.result && game.result !== '*'" :game="game" :analysis="analysis" class="mt-2" />
-          <!-- The announcement on the board has the same button. -->
-          <Button
-            v-if="canRematch"
-            :variant="ended ? 'secondary' : 'default'"
-            class="mt-3 w-full"
-            :disabled="rematching || asked"
-            @click="rematch"
-            >{{ asked ? t('challengeTo', opponent) : t('rematch') }}</Button
-          >
+          <GameResult
+            v-if="game.result && game.result !== '*' && !review.on.value"
+            :game="game"
+            :analysis="analysis"
+            class="mt-2"
+          />
+          <!-- The announcement on the board has the same buttons. -->
+          <div v-if="!review.on.value && (canRematch || canReview)" class="mt-3 flex flex-wrap gap-2">
+            <Button
+              v-if="canRematch"
+              :variant="ended ? 'secondary' : 'default'"
+              class="flex-1"
+              :disabled="rematching || asked"
+              @click="rematch"
+              >{{ asked ? t('challengeTo', opponent) : t('rematch') }}</Button
+            >
+            <Button v-if="canReview" variant="secondary" class="flex-1" @click="review.start"
+              ><Film /> {{ t('gameReview') }}</Button
+            >
+          </div>
           <p v-if="drawing" class="mt-2 text-sm text-muted-foreground">{{ t('drawHint') }}</p>
           <div v-if="me && !game.result && offered" class="mt-3 text-sm">
             <p v-if="offered === me">{{ t('drawOffered') }}</p>
@@ -498,13 +531,13 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
             :tip="ply === last ? tip : undefined"
           />
           <MoveList
-            v-model:ply="ply"
+            v-model:ply="review.chosen.value"
             class="max-lg:border-y max-md:-mx-4 max-md:px-2 lg:min-h-32 lg:flex-[1_1_0]"
             :positions="positions"
             :marks="training && !shown.ratings ? undefined : analysis?.marks"
           />
           <AnalysisPanel
-            v-if="analysis && game.result && game.result !== '*'"
+            v-if="analysis && game.result && game.result !== '*' && !review.on.value"
             v-model:ply="ply"
             v-model:show-best="showBest"
             class="shrink-0 max-lg:pt-1 lg:border-t lg:p-3"
@@ -528,13 +561,18 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
           :game="game"
           :positions="positions"
           :send="say"
-          @jump="ply = $event"
+          @jump="review.chosen.value = $event"
           @seen="seen = { ...seen, [id]: game.messages.length }"
         />
 
         <div class="shrink-0 max-lg:order-first lg:border-t lg:p-2">
           <div class="flex gap-1.5">
-            <MoveNav v-model:ply="ply" :last="last" :short="training" />
+            <MoveNav
+              v-model:ply="review.step.value"
+              :last="track.length - 1"
+              :first="review.line.value?.from"
+              :short="training"
+            />
             <!-- As wide with every text, so that nothing moves under the finger. -->
             <Button
               v-if="training && me"

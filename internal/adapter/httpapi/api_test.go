@@ -36,7 +36,7 @@ func (lazy) Search(_ context.Context, moves []string, _ int, _ time.Duration) (d
 	if err != nil || len(legal) == 0 {
 		return domain.Evaluation{}, err
 	}
-	return domain.Evaluation{Best: legal[0]}, nil
+	return domain.Evaluation{Best: legal[0], Line: legal[0]}, nil
 }
 
 func newServer(t *testing.T) *client {
@@ -293,6 +293,15 @@ func TestWholeGame(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 
+	// What the best play would have been, for the same people.
+	if l := eve.call(200, "GET", game+"/line?ply=2", nil); length(l["moves"]) != 2 {
+		t.Errorf("%v", l)
+	}
+	eve.call(404, "GET", game+"/line?ply=4", nil) // checkmate
+	eve.call(404, "GET", game+"/line?ply=-1", nil)
+	eve.call(404, "GET", game+"/line?ply=5", nil)
+	eve.call(400, "GET", game+"/line", nil)
+
 	// A rematch swaps the colors and starts when both want it.
 	if r := anna.call(200, "POST", game+"/rematch", nil); r["game"] != 0.0 {
 		t.Errorf("%v", r)
@@ -392,6 +401,7 @@ func TestTrainer(t *testing.T) {
 
 	normal := fmt.Sprintf("/games/%v", anna.call(200, "POST", "/games", obj{"elo": 1500})["game"])
 	anna.call(409, "GET", normal+"/analysis", nil)
+	anna.call(409, "GET", normal+"/line?ply=0", nil)
 	anna.call(409, "POST", normal+"/takeback", nil)
 	anna.call(409, "GET", normal+"/hint?level=3", nil)
 }
