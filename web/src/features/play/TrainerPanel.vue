@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Lightbulb, Settings2 } from '@lucide/vue'
+import { Settings2 } from '@lucide/vue'
 import type { Move } from 'chess.js'
 import { computed } from 'vue'
 import { Button } from '@/components/ui/button'
@@ -22,9 +22,7 @@ const props = defineProps<{
   ply: number
   threats: Move[]
   tip?: Hint
-  canAsk: boolean
 }>()
-defineEmits<{ ask: [] }>()
 
 /** My last move up to the position on the board. */
 const mine = computed(() => {
@@ -48,16 +46,23 @@ const verdict = computed(() => {
 </script>
 
 <template>
-  <section class="rounded-lg border bg-card p-3 text-sm" :aria-label="t('trainer')">
-    <div class="flex items-center gap-3">
-      <span class="font-medium">{{ mine < 1 ? t('trainer') : moveLabel(positions[mine]!, mine) }}</span>
+  <section class="text-sm" :aria-label="t('trainer')">
+    <div class="flex min-h-9 items-center gap-2">
+      <MarkIcon v-if="verdict && shown.ratings" :mark="verdict.mark" named class="size-6" />
+      <p class="min-w-0 flex-1 text-base leading-6 font-semibold" aria-live="polite">
+        <template v-if="mine < 1">{{ t('trainer') }}</template>
+        <template v-else
+          ><span class="font-medium text-muted-foreground">{{ moveLabel(positions[mine]!, mine) }}</span
+          >{{ ' ' }}<template v-if="shown.ratings">{{ verdict ? t(verdict.mark) : t('judging') }}</template></template
+        >
+      </p>
       <span v-if="verdict && shown.bar" class="text-muted-foreground tabular-nums">{{ verdict.evaluation }}</span>
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
           <Button
             variant="ghost"
-            size="icon-sm"
-            class="ml-auto"
+            size="icon"
+            class="-mr-2 text-muted-foreground"
             :aria-label="t('trainerShows')"
             :title="t('trainerShows')"
             ><Settings2
@@ -73,26 +78,18 @@ const verdict = computed(() => {
     </div>
     <!-- The lines are there at any time, so that nothing jumps with every move. -->
     <div aria-live="polite">
-      <p v-if="mine < 1" class="text-muted-foreground">{{ t('trainerStart') }}</p>
-      <template v-else>
-        <p v-if="shown.ratings" class="mt-1 flex min-h-6 items-center gap-2 text-base font-semibold">
-          <MarkIcon v-if="verdict" :mark="verdict.mark" named class="size-6" />{{
-            verdict ? t(verdict.mark) : t('judging')
-          }}
-        </p>
-        <p v-if="shown.better" class="min-h-5 text-muted-foreground">{{ verdict?.better }}</p>
-      </template>
-      <p v-if="shown.threats" class="min-h-5">
+      <!-- What to do next matters more than what would have been better. -->
+      <p v-if="tip" class="min-h-10">
+        {{ t(`tip_${tip.about}`) }}
+        <span v-if="tip.move" class="font-semibold">{{ t('tipMove', sanOf(positions[ply]!.fen, tip.move)) }}</span>
+        <span v-else-if="tip.from" class="font-semibold">{{ t('tipFrom', tip.from) }}</span>
+      </p>
+      <p v-else class="min-h-10 text-muted-foreground">
+        {{ mine < 1 ? t('trainerStart') : shown.better ? verdict?.better : '' }}
+      </p>
+      <p v-if="shown.threats" class="min-h-5 font-medium text-destructive">
         {{ threats.length ? t('threat', threats.map((m) => m.san).join(', ')) : '' }}
       </p>
-      <p v-if="tip" class="mt-2 border-t pt-2">
-        {{ t(`tip_${tip.about}`) }}
-        <span v-if="tip.move" class="font-medium">{{ t('tipMove', sanOf(positions[ply]!.fen, tip.move)) }}</span>
-        <span v-else-if="tip.from" class="font-medium">{{ t('tipFrom', tip.from) }}</span>
-      </p>
     </div>
-    <Button v-if="!tip?.move" variant="outline" size="sm" class="mt-2" :disabled="!canAsk" @click="$emit('ask')"
-      ><Lightbulb /> {{ t(!tip ? 'tip' : tip.from ? 'showMove' : 'showPiece') }}</Button
-    >
   </section>
 </template>
