@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
-import type { Position } from '@/lib/chess'
+import { moveNumber, type Position } from '@/lib/chess'
 import { t } from '@/lib/i18n'
 import type { Mark } from '@/lib/types'
 import MarkIcon from './MarkIcon.vue'
@@ -12,8 +12,12 @@ const ply = defineModel<number>('ply', { required: true })
 
 const rows = computed(() => {
   const moves = props.positions.slice(1).map((p, i) => ({ ply: i + 1, san: p.move!.san, mark: props.marks?.[i] }))
+  // The place of White stays empty if Black begins.
+  if (moves.length && props.positions[0]!.turn === 'black') moves.unshift({ ply: -1, san: '…', mark: undefined })
   return Array.from({ length: Math.ceil(moves.length / 2) }, (_, i) => moves.slice(2 * i, 2 * i + 2))
 })
+
+const first = computed(() => moveNumber(props.positions[0]!.fen))
 
 // Only the list scrolls, never the page: down next to the board, sideways below it.
 const list = useTemplateRef('list')
@@ -41,12 +45,13 @@ watch(
         :key="i"
         class="flex shrink-0 items-center lg:grid lg:grid-cols-[2rem_1fr_1fr] lg:rounded-md lg:even:bg-muted/50"
       >
-        <span class="text-right text-muted-foreground tabular-nums max-lg:pl-2">{{ i + 1 }}.</span>
+        <span class="text-right text-muted-foreground tabular-nums max-lg:pl-2">{{ first + i }}.</span>
         <button
           v-for="m in row"
           :key="m.ply"
           type="button"
-          class="flex h-9 items-center gap-1.5 rounded-md px-2 text-left font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-lg:min-w-11 lg:ml-1.5 lg:h-8 lg:pointer-coarse:h-11"
+          :disabled="m.ply < 0"
+          class="flex h-9 items-center gap-1.5 rounded-md px-2 text-left font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none max-lg:min-w-11 lg:ml-1.5 lg:h-8 lg:pointer-coarse:h-11"
           :class="m.ply === ply && 'bg-info text-info-foreground hover:bg-info'"
           :aria-current="m.ply === ply || undefined"
           @click="ply = m.ply"

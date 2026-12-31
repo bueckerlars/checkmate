@@ -4,7 +4,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { evaluationText, moveLabel, playerName, sanOf, type Position } from '@/lib/chess'
 import { t } from '@/lib/i18n'
-import type { Analysis, Game } from '@/lib/types'
+import type { Analysis, Color, Game } from '@/lib/types'
 import EvaluationGraph from './EvaluationGraph.vue'
 import MarkIcon from './MarkIcon.vue'
 import { isBad, isNotable } from './marks'
@@ -25,8 +25,8 @@ const label = computed(() => {
   const i = shown.value
   const e = evaluations.value[i]
   if (!e) return ''
-  const mated = props.game.reason === 'checkmate' && i === props.positions.length - 1
-  return `${i ? moveLabel(props.positions[i]!, i) : t('atStart')}: ${evaluationText(e, mated)}`
+  const mated = !!props.positions[i]!.move?.san.endsWith('#')
+  return `${i ? moveLabel(props.positions[i]!) : t('atStart')}: ${evaluationText(e, mated)}`
 })
 
 /** How good the move on the board was, and what should have been played instead of a bad one. */
@@ -36,7 +36,8 @@ const verdict = computed(() => {
   if (!mark) return undefined
   return { mark, better: isBad(mark) && best ? t('bestWas', sanOf(props.positions[ply.value - 1]!.fen, best)) : '' }
 })
-const count = (side: number, mark: string) => props.analysis.marks.filter((m, i) => m === mark && i % 2 === side).length
+const count = (side: Color, mark: string) =>
+  props.analysis.marks.filter((m, i) => m === mark && props.positions[i]!.turn === side).length
 const kinds = ['brilliant', 'great', 'best', 'inaccuracy', 'mistake', 'blunder'] as const
 </script>
 
@@ -69,15 +70,15 @@ const kinds = ['brilliant', 'great', 'best', 'inaccuracy', 'mistake', 'blunder']
         </tr>
       </thead>
       <tbody class="tabular-nums">
-        <tr v-for="(side, i) in ['white', 'black'] as const" :key="side">
+        <tr v-for="side in ['white', 'black'] as const" :key="side">
           <th scope="row" class="truncate py-0.5 text-left font-normal">{{ playerName(game, game[side]) }}</th>
           <td
             v-for="kind in kinds"
             :key="kind"
             class="text-center"
-            :class="count(i, kind) ? 'font-medium' : 'text-muted-foreground'"
+            :class="count(side, kind) ? 'font-medium' : 'text-muted-foreground'"
           >
-            {{ count(i, kind) }}
+            {{ count(side, kind) }}
           </td>
         </tr>
       </tbody>

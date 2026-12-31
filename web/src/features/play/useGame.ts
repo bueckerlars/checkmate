@@ -28,7 +28,7 @@ export function useGame(id: number) {
     if (!game.value) return []
     return sent.value ? [...game.value.moves, sent.value.move] : game.value.moves
   })
-  const positions = computed(() => replay(moves.value))
+  const positions = computed(() => replay(moves.value, game.value?.start))
 
   async function play(move: string) {
     const ply = game.value!.moves.length
@@ -91,7 +91,7 @@ export function useGame(id: number) {
         const same = old.findIndex((move, i) => move !== current[i])
         analysis.value = { ...known, evaluations: known.evaluations.slice(0, same + 1), marks: known.marks.slice(0, same) } // prettier-ignore
       }
-      if (result === '*') {
+      if (game.value?.reason === 'aborted') {
         request++
         clearTimeout(wait)
       } else if (result || game.value?.trainer) void loadAnalysis()

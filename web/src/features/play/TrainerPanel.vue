@@ -26,8 +26,7 @@ const props = defineProps<{
 
 /** My last move up to the position on the board. */
 const mine = computed(() => {
-  const isMine = props.ply % 2 === (props.side === 'white' ? 1 : 0)
-  return isMine ? props.ply : props.ply - 1
+  return props.positions[props.ply]!.turn !== props.side ? props.ply : props.ply - 1
 })
 const verdict = computed(() => {
   const position = props.positions[mine.value]
@@ -52,7 +51,7 @@ const verdict = computed(() => {
       <p class="min-w-0 flex-1 text-base leading-6 font-semibold" aria-live="polite">
         <template v-if="mine < 1">{{ t('trainer') }}</template>
         <template v-else
-          ><span class="font-medium text-muted-foreground">{{ moveLabel(positions[mine]!, mine) }}</span
+          ><span class="font-medium text-muted-foreground">{{ moveLabel(positions[mine]!) }}</span
           >{{ ' ' }}<template v-if="shown.ratings">{{ verdict ? t(verdict.mark) : t('judging') }}</template></template
         >
       </p>

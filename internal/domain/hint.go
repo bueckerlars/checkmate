@@ -26,15 +26,18 @@ const (
 	HintImprove   Hint = "improve"
 )
 
-// HintFor explains the best move after some moves by what it does. The most urgent reason counts.
-func HintFor(moves []string, e Evaluation) (Hint, error) {
-	position, inCheck := chess.StartingPosition(), false
+// HintFor explains the best move after some moves from the starting position by what it does. The most urgent reason counts.
+func HintFor(start string, moves []string, e Evaluation) (Hint, error) {
+	position, err := startPosition(start)
+	if err != nil {
+		return "", err
+	}
 	for _, move := range moves {
 		m, err := findMove(position, move)
 		if err != nil {
 			return "", err
 		}
-		position, inCheck = position.Update(m), m.HasTag(chess.Check)
+		position = position.Update(m)
 	}
 	best, err := findMove(position, e.Best)
 	if err != nil {
@@ -59,7 +62,7 @@ func HintFor(moves []string, e Evaluation) (Hint, error) {
 		return HintMate, nil
 	case mate:
 		return HintMateSoon, nil
-	case inCheck:
+	case kingHangs(passTurn(position)): // in check
 		return HintEscape, nil
 	case best.Promo() != chess.NoPieceType:
 		return HintPromote, nil

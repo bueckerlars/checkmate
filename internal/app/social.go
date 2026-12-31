@@ -202,6 +202,7 @@ func (a *App) Rematch(ctx context.Context, actor Actor, gameID int64) (int64, er
 	var opponent int64
 	var engineElo int
 	var trainer bool
+	var start string
 	g, err := query(ctx, a, func(tx Tx) (started domain.Game, err error) {
 		g, err := tx.Game(gameID)
 		if err != nil {
@@ -215,7 +216,7 @@ func (a *App) Rematch(ctx context.Context, actor Actor, gameID int64) (int64, er
 			return started, domain.ErrGameRunning
 		}
 		settings = domain.Settings{Color: color.Other(), Control: g.Control, Rated: g.Rated}
-		opponent, engineElo, trainer = g.Player(color.Other()), g.EngineElo, g.Trainer
+		opponent, engineElo, trainer, start = g.Player(color.Other()), g.EngineElo, g.Trainer, g.Start
 		if engineElo > 0 {
 			return started, nil
 		}
@@ -237,7 +238,7 @@ func (a *App) Rematch(ctx context.Context, actor Actor, gameID int64) (int64, er
 		a.challengeAccepted(g, actor)
 		return g.ID, nil
 	case engineElo > 0:
-		return a.PlayEngine(ctx, actor, engineElo, trainer, settings)
+		return a.PlayEngine(ctx, actor, engineElo, trainer, start, settings)
 	}
 	return 0, a.Challenge(ctx, actor, opponent, settings)
 }

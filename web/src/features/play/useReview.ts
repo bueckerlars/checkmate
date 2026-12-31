@@ -31,7 +31,7 @@ export function useReview(
 
   /** Only of my moves, or of all if I did not play. */
   const marks = computed(() =>
-    analysis.value?.marks.map((mark, i) => (me.value && me.value !== (i % 2 ? 'black' : 'white') ? undefined : mark)),
+    analysis.value?.marks.map((mark, i) => (me.value && me.value !== positions.value[i]!.turn ? undefined : mark)),
   )
 
   /** The best moves and worst mistakes. The best move is often an ordinary one, so it must also be striking. */
@@ -90,7 +90,7 @@ export function useReview(
     const answer = await api<{ moves: string[] }>('GET', `/games/${id}/line?ply=${from}`)
     if (!on.value || ply.value !== from + 1) return // no longer there
     lineAt.value = from
-    line.value = { from, positions: replay([...moves.value.slice(0, from), ...answer.moves]) }
+    line.value = { from, positions: replay([...moves.value.slice(0, from), ...answer.moves], positions.value[0]!.fen) }
   })
 
   /** Steps by hand, in the line while there is one. */

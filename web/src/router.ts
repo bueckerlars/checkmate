@@ -4,6 +4,7 @@ import AuthPage from './features/account/AuthPage.vue'
 import SettingsPage from './features/account/SettingsPage.vue'
 import FriendsPage from './features/play/FriendsPage.vue'
 import GamePage from './features/play/GamePage.vue'
+import ImportPage from './features/play/ImportPage.vue'
 import NewGamePage from './features/play/NewGamePage.vue'
 import PlayPage from './features/play/PlayPage.vue'
 import ProfilePage from './features/play/ProfilePage.vue'
@@ -13,7 +14,8 @@ import { session } from './lib/session'
 
 declare module 'vue-router' {
   interface RouteMeta {
-    title?: 'play' | 'newGame' | 'friends' | 'games' | 'settings' | 'loginTitle' | 'register' | 'resetTitle'
+    title?:
+      'play' | 'newGame' | 'importPgn' | 'friends' | 'games' | 'settings' | 'loginTitle' | 'register' | 'resetTitle'
   }
 }
 
@@ -24,6 +26,7 @@ export const router = createRouter({
     { path: '/', component: PlayPage, meta: { title: 'play' } },
     { path: '/games', component: ProfilePage, meta: { title: 'games' } },
     { path: '/games/new/:opponent(friend|engine|trainer|\\d+)?', component: NewGamePage, meta: { title: 'newGame' } },
+    { path: '/games/import', component: ImportPage, meta: { title: 'importPgn' } },
     { path: '/games/:id(\\d+)', component: GamePage },
     { path: '/friends', component: FriendsPage, meta: { title: 'friends' } },
     { path: '/users/:id(\\d+)', component: ProfilePage },

@@ -143,3 +143,13 @@ export async function menu(page: Page, name: string, item: string) {
     .or(page.getByRole('menuitemradio', { name: item }))
     .click()
 }
+
+/** Something to do with the whole game: a button next to the board, or in the menu below it. */
+export async function act(page: Page, name: string) {
+  const more = page.getByRole('button', { name: 'More actions' })
+  await expect(page.getByRole('button', { name }).or(more)).toBeVisible()
+  if (await more.isVisible()) {
+    await more.click()
+    await page.getByRole('menuitem', { name }).click()
+  } else await page.getByRole('button', { name }).click()
+}

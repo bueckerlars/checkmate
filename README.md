@@ -36,6 +36,7 @@ Play in minutes or over days, then look at the game together with Stockfish.
 - **Play against it** at any strength from 400 to 3190 Elo
 - **Trainer mode**: a badge on the piece judges every move at once, from `!!` to `??`. An evaluation bar shows who is better, arrows show what your opponent threatens, and you can take moves back or ask for a hint in three steps: an idea, the piece, the move. Choose what you want to see. These games are not rated.
 - **Analysis without waiting**: the server analyses each game while it is still running and, outside trainer mode, shows nothing until it is over
+- **Import a PGN**, a whole game or a position with a FEN tag: it is analysed, and you can play on from any position, against Stockfish or with the trainer. These games are not rated.
 - Evaluation bar and graph, the best move as an arrow, inaccuracies, mistakes and blunders, and an accuracy for each side
 - **Game review**: leads through your best moves and worst mistakes, which are also dots on the evaluation graph. Arrows show why a move was good, such as a fork. After a mistake you can play the best move and see how the game would have gone on.
 - One Elo rating for games against people and against Stockfish, with a graph over time

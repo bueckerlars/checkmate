@@ -59,6 +59,10 @@ func (a *App) gameViews(tx Tx, games []domain.Game) ([]GameView, error) {
 	}
 	views := make([]GameView, len(games))
 	for i, g := range games {
+		if g.Reason == domain.ByImport { // whoever imported it did not play
+			views[i] = GameView{Game: g, Now: a.now()}
+			continue
+		}
 		white, err := player(g.White)
 		if err != nil {
 			return nil, err
@@ -96,15 +100,15 @@ func strength(tx Tx, g domain.Game, c domain.Color) (rating, games int, err erro
 }
 
 // PlayEngine starts a game against Stockfish and returns its ID. With the trainer, the analysis is there
-// during the game, so it cannot be rated.
-func (a *App) PlayEngine(ctx context.Context, actor Actor, elo int, trainer bool, s domain.Settings) (int64, error) {
+// during the game, so it cannot be rated. Neither can a game from a position in FEN, which is empty for the usual one.
+func (a *App) PlayEngine(ctx context.Context, actor Actor, elo int, trainer bool, start string, s domain.Settings) (int64, error) {
 	if a.opponent == nil {
 		return 0, domain.ErrNoEngine
 	}
 	if err := s.Check(); err != nil {
 		return 0, err
 	}
-	if elo < domain.MinEngineElo || elo > domain.MaxEngineElo || s.Rated && (trainer || elo < domain.MinRatedElo) {
+	if elo < domain.MinEngineElo || elo > domain.MaxEngineElo || s.Rated && (trainer || start != "" || elo < domain.MinRatedElo) {
 		return 0, domain.ErrInvalid
 	}
 	g, err := query(ctx, a, func(tx Tx) (domain.Game, error) {
@@ -113,6 +117,9 @@ func (a *App) PlayEngine(ctx context.Context, actor Actor, elo int, trainer bool
 		}
 		g := domain.NewGame(actor.UserID, 0, s, coin(), a.now())
 		g.EngineElo, g.Trainer = elo, trainer
+		if err := g.StartFrom(start); err != nil {
+			return g, err
+		}
 		return a.addGame(tx, g)
 	})
 	if err != nil {
@@ -120,6 +127,28 @@ func (a *App) PlayEngine(ctx context.Context, actor Actor, elo int, trainer bool
 	}
 	a.gameChanged(g)
 	return g.ID, nil
+}
+
+// ImportGame stores a game from elsewhere and has it analysed. It returns its ID.
+func (a *App) ImportGame(ctx context.Context, actor Actor, start string, moves []string) (int64, error) {
+	if a.analyst == nil {
+		return 0, domain.ErrNoEngine
+	}
+	g, err := domain.ImportGame(actor.UserID, start, moves, a.now())
+	if err != nil {
+		return 0, err
+	}
+	id, err := query(ctx, a, func(tx Tx) (int64, error) {
+		if g.ID, err = tx.AddGame(g); err != nil {
+			return 0, err
+		}
+		return g.ID, tx.UpdateGame(g) // a new game has no moves yet
+	})
+	if err != nil {
+		return 0, err
+	}
+	a.wakeAnalysis()
+	return id, nil
 }
 
 // Game returns a game to its players, and to their friends once it is over. Only players get the chat.
@@ -145,6 +174,9 @@ func visibleGame(tx Tx, actor Actor, id int64) (domain.Game, error) {
 	}
 	if !g.Running() {
 		for _, player := range []int64{g.White, g.Black} {
+			if player == actor.UserID { // who imported it
+				return g, nil
+			}
 			friends, err := areFriends(tx, actor.UserID, player)
 			if err != nil || friends {
 				return g, err
@@ -182,6 +214,8 @@ func (a *App) PGN(ctx context.Context, actor Actor, id int64) (string, error) {
 		}
 		name := func(p Player) string {
 			switch {
+			case g.Reason == domain.ByImport:
+				return "?"
 			case p.ID == 0:
 				return "Stockfish"
 			case p.Deleted:

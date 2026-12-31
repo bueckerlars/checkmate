@@ -47,7 +47,7 @@ type process struct {
 }
 
 // Search answers one question after the other.
-func (e *Engine) Search(ctx context.Context, moves []string, elo int, think time.Duration) (domain.Evaluation, error) {
+func (e *Engine) Search(ctx context.Context, start string, moves []string, elo int, think time.Duration) (domain.Evaluation, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -67,7 +67,7 @@ func (e *Engine) Search(ctx context.Context, moves []string, elo int, think time
 	ctx, cancel := context.WithTimeout(ctx, think+patience)
 	defer cancel()
 	stop := context.AfterFunc(ctx, func() { _ = p.cmd.Process.Kill() }) // ends the reading below
-	result, err := p.search(moves, elo, think)
+	result, err := p.search(start, moves, elo, think)
 	if !stop() || err != nil {
 		e.quit()
 		return domain.Evaluation{}, errors.Join(ctx.Err(), err)
@@ -113,13 +113,16 @@ func (e *Engine) start() (*process, error) {
 	return &process{cmd, in, bufio.NewScanner(out)}, nil
 }
 
-func (p *process) search(moves []string, elo int, think time.Duration) (e domain.Evaluation, err error) {
+func (p *process) search(start string, moves []string, elo int, think time.Duration) (e domain.Evaluation, err error) {
 	limit := "false"
 	var second domain.Evaluation
 	if elo > 0 {
 		limit = fmt.Sprintf("true\nsetoption name UCI_Elo value %d", elo)
 	}
 	position := "position startpos"
+	if start != "" {
+		position = "position fen " + start
+	}
 	if len(moves) > 0 {
 		position += " moves " + strings.Join(moves, " ")
 	}

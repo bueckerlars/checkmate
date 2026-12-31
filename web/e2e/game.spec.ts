@@ -1,15 +1,4 @@
-import type { Page } from '@playwright/test'
-import { api, drag, expect, expectLast, friends, move, register, startGame, test } from './fixtures'
-
-/** Something to do with the whole game: a button next to the board, or in the menu below it. */
-async function act(page: Page, name: string) {
-  const more = page.getByRole('button', { name: 'More actions' })
-  await expect(page.getByRole('button', { name }).or(more)).toBeVisible()
-  if (await more.isVisible()) {
-    await more.click()
-    await page.getByRole('menuitem', { name }).click()
-  } else await page.getByRole('button', { name }).click()
-}
+import { act, api, drag, expect, expectLast, friends, move, register, startGame, test } from './fixtures'
 
 test('two friends play a game from the challenge to the analysis', async ({
   page,

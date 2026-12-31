@@ -30,8 +30,8 @@ type client struct {
 // lazy is an engine that always plays the first legal move and sees no advantage.
 type lazy struct{}
 
-func (lazy) Search(_ context.Context, moves []string, _ int, _ time.Duration) (domain.Evaluation, error) {
-	g := domain.Game{Moves: moves}
+func (lazy) Search(_ context.Context, start string, moves []string, _ int, _ time.Duration) (domain.Evaluation, error) {
+	g := domain.Game{Start: start, Moves: moves}
 	legal, err := g.LegalMoves()
 	if err != nil || len(legal) == 0 {
 		return domain.Evaluation{}, err
@@ -467,4 +467,50 @@ func TestEvents(t *testing.T) {
 	if want := fmt.Sprintf(`{"kind":"started","game":%s}`, strings.TrimPrefix(game, "/games/")); !strings.Contains(got, want) {
 		t.Error(got)
 	}
+}
+
+func TestImport(t *testing.T) {
+	_, anna, bob, annaID, _ := friends(t)
+	anna.call(400, "POST", "/games/import", obj{"moves": []string{"e2e5"}})
+	anna.call(400, "POST", "/games/import", obj{"start": "8/8/8/8/8/8/8/8 w - - 0 1"})
+	game := fmt.Sprintf("/games/%v", anna.call(200, "POST", "/games/import", obj{"moves": []string{"f2f3", "e7e5", "g2g4", "d8h4"}})["game"])
+	var last any
+	for range 500 {
+		if e := anna.call(200, "GET", game+"/analysis", nil)["evaluations"].([]any); len(e) == 5 {
+			last = e[4].(obj)["mate"]
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if last != -1.0 {
+		t.Errorf("mate in the last position: %v", last)
+	}
+	if g := anna.call(200, "GET", game, nil); g["reason"] != "imported" || g["me"] != "" || g["white"].(obj)["id"] != 0.0 {
+		t.Errorf("%v", g)
+	}
+	anna.call(200, "GET", game+"/pgn", nil)
+	anna.call(200, "GET", game+"/line?ply=1", nil)
+	anna.call(404, "POST", game+"/rematch", nil)
+	anna.call(404, "POST", game+"/messages", obj{"text": "?", "ply": 0})
+	bob.call(200, "GET", game, nil) // as any finished game of a friend
+	list := fmt.Sprintf("/games?user=%d", annaID)
+	if l := anna.call(200, "GET", list, nil); length(l["games"]) != 1 {
+		t.Errorf("%v", l)
+	}
+	if p := anna.call(200, "GET", fmt.Sprintf("/users/%d", annaID), nil); p["won"] != 0.0 || p["lost"] != 0.0 || p["drawn"] != 0.0 {
+		t.Errorf("counts as a game: %v", p)
+	}
+
+	fen := "4k3/8/8/8/8/8/4P3/4K3 b - - 0 30"
+	anna.call(400, "POST", "/games", obj{"elo": 1500, "start": fen, "rated": true})
+	anna.call(409, "POST", "/games", obj{"elo": 1500, "start": "4k3/8/8/8/8/8/8/4K3 w - - 0 1"}) // nobody can win
+	id := anna.call(200, "POST", "/games", obj{"elo": 1500, "start": fen, "trainer": true, "color": "white"})["game"]
+	for range 500 {
+		if g := anna.call(200, "GET", fmt.Sprintf("/games/%v", id), nil); length(g["moves"]) == 1 && g["start"] == fen {
+			anna.call(200, "POST", fmt.Sprintf("/games/%v/moves", id), obj{"move": "e2e4", "ply": 1})
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Error("the engine did not begin")
 }

@@ -71,6 +71,7 @@ func New(a *app.App, secret []byte, config Config, frontend http.Handler) http.H
 
 	authed("GET /api/games", listGames)
 	authed("POST /api/games", playEngine)
+	authed("POST /api/games/import", importGame)
 	authed("GET /api/games/{id}", getGame)
 	authed("POST /api/games/{id}/moves", move)
 	authed("POST /api/games/{id}/resign", gameAction((*app.App).Resign))

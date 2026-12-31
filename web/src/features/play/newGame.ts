@@ -12,6 +12,8 @@ export interface Setup extends Settings {
   opponent: number
   elo: number
   trainer: boolean
+  /** The first position as FEN, only against Stockfish. */
+  start?: string
 }
 
 /** What was really started last, unlike the form, which also keeps what was only tried out. */
@@ -27,10 +29,11 @@ export function setupText(s: Setup) {
 }
 
 /** Starts a game against Stockfish and returns its id, or sends a challenge. */
-export async function startGame({ opponent, elo, trainer, ...settings }: Setup) {
+export async function startGame({ opponent, elo, trainer, start, ...settings }: Setup) {
   const answer = opponent
     ? await api('POST', '/challenges', { user: opponent, ...settings })
-    : await api<{ game: number }>('POST', '/games', { elo, trainer, ...settings })
-  lastSetup.value = { opponent, elo, trainer, ...settings }
+    : await api<{ game: number }>('POST', '/games', { elo, trainer, start, ...settings })
+  // “Like last time” would not say that it begins in the middle of a game.
+  if (!start) lastSetup.value = { opponent, elo, trainer, ...settings }
   return (answer as { game: number } | undefined | null)?.game
 }

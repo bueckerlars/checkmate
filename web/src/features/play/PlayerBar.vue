@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import PlayerAvatar from '@/components/PlayerAvatar.vue'
-import { other, playerName } from '@/lib/chess'
+import { isImported, other, playerName } from '@/lib/chess'
 import { t } from '@/lib/i18n'
 import type { Piece } from '@/lib/material'
 import type { Color, Game } from '@/lib/types'
@@ -58,7 +58,7 @@ const capturedText = computed(() =>
 
 <template>
   <div class="flex h-11 items-center gap-2.5">
-    <PlayerAvatar :id="player.id" :name="name" />
+    <PlayerAvatar v-if="!isImported(game)" :id="player.id" :name="name" />
     <div class="min-w-0 flex-1">
       <p class="flex leading-5">
         <component
@@ -70,7 +70,7 @@ const capturedText = computed(() =>
         >
       </p>
       <div class="flex h-5 items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
-        <span class="shrink-0" :class="{ 'sr-only': player.id && !player.deleted }">{{
+        <span v-if="!isImported(game)" class="shrink-0" :class="{ 'sr-only': player.id && !player.deleted }">{{
           t(undecided ? 'randomColor' : side)
         }}</span>
         <span v-if="player.id && !player.deleted" class="shrink-0"

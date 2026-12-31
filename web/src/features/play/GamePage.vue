@@ -33,16 +33,20 @@ import { useBusy } from '@/lib/busy'
 import {
   gameText,
   evaluationText,
+  isImported,
+  isOver,
   isPromotion,
   myTurn,
   opponentOf,
   other,
   playerName,
   resultText,
+  turnOf,
   whiteChance,
 } from '@/lib/chess'
 import { t } from '@/lib/i18n'
 import { materialOf } from '@/lib/material'
+import { session } from '@/lib/session'
 import { playMove, sound } from '@/lib/sound'
 import { threatsOf } from '@/lib/threats'
 import type { Color, Game, Hint } from '@/lib/types'
@@ -266,8 +270,10 @@ const [takingBack, takeBack] = useBusy(async () => {
   await act('POST', '/takeback')
   back.value = undefined
 })
-/** Black cannot take back the first move of White. */
-const canTakeBack = computed(() => training.value && !!me.value && last.value > (me.value === 'white' ? 0 : 1))
+/** Whoever moves second cannot take back the first move. */
+const canTakeBack = computed(
+  () => training.value && !!me.value && last.value > (me.value === positions.value[0]!.turn ? 0 : 1),
+)
 const [rematching, rematch] = useBusy(async () => {
   const answer = await act('POST', '/rematch')
   if (answer?.game) await router.push(`/games/${answer.game}`)
@@ -327,7 +333,7 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
           v-if="evaluation"
           class="absolute inset-x-0 -top-1.5 h-1.5 overflow-hidden bg-neutral-800 ring-1 ring-foreground/20 md:inset-y-0 md:right-auto md:-left-5 md:h-full md:w-3 md:rounded-sm"
           role="img"
-          :aria-label="`${t('evaluation')}: ${evaluationText(evaluation, !review.line.value && game.reason === 'checkmate' && ply === last)}`"
+          :aria-label="`${t('evaluation')}: ${evaluationText(evaluation, !review.line.value && !!position.move?.san.endsWith('#'))}`"
         >
           <div
             class="absolute h-full w-(--white) bg-white transition-[width,height] duration-250 motion-reduce:transition-none md:h-(--white) md:w-full"
@@ -426,11 +432,9 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
               class="inline-block rounded-md bg-primary px-2 text-sm leading-6 text-primary-foreground"
               >{{ t('yourTurn') }}</span
             >
-            <template v-else>{{
-              t('theirTurn', playerName(game, game.moves.length % 2 ? game.black : game.white))
-            }}</template>
+            <template v-else>{{ t('theirTurn', playerName(game, game[turnOf(game)])) }}</template>
           </p>
-          <p class="text-sm text-muted-foreground">{{ gameText(game) }}</p>
+          <p v-if="!isImported(game)" class="text-sm text-muted-foreground">{{ gameText(game) }}</p>
         </div>
         <div class="-mt-0.5 -mr-1.5 flex text-muted-foreground">
           <Button
@@ -467,7 +471,7 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
         </div>
       </div>
       <GameResult
-        v-if="game.result && game.result !== '*' && !review.on.value"
+        v-if="game.result && game.reason !== 'aborted' && !review.on.value"
         :game="game"
         :analysis="analysis"
         class="mt-2"
@@ -485,6 +489,17 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
         <Button v-if="canReview" variant="secondary" class="flex-1" @click="review.start"
           ><Film /> {{ t('gameReview') }}</Button
         >
+      </div>
+      <!-- From any position, also from one of the better line. -->
+      <div v-if="isImported(game) && session.engine && !isOver(position.fen)" class="mt-3">
+        <p class="mb-2 text-sm font-medium">{{ t('continueHere') }}</p>
+        <div class="flex flex-wrap gap-2">
+          <Button v-for="kind in ['engine', 'trainer'] as const" :key="kind" variant="secondary" class="flex-1" as-child
+            ><RouterLink :to="{ path: `/games/new/${kind}`, query: { start: position.fen } }">{{
+              t(kind === 'engine' ? 'continueEngine' : 'continueCoach')
+            }}</RouterLink></Button
+          >
+        </div>
       </div>
       <p v-if="drawing" class="mt-2 text-sm text-muted-foreground">{{ t('drawHint') }}</p>
       <div v-if="me && !game.result && offered" class="mt-3 text-sm">
@@ -544,7 +559,7 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
         :marks="training && !shown.ratings ? undefined : review.on.value ? review.marks.value : analysis?.marks"
       />
       <AnalysisPanel
-        v-if="analysis && game.result && game.result !== '*' && !review.on.value"
+        v-if="analysis && game.result && game.reason !== 'aborted' && !review.on.value"
         v-model:ply="ply"
         v-model:show-best="showBest"
         class="shrink-0 max-lg:pt-1 lg:border-t lg:p-3"

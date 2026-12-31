@@ -98,7 +98,7 @@ type Games interface {
 	UpdateGame(g domain.Game) error // without the number of evaluated positions
 	RunningGames(userID int64) ([]domain.Game, error)
 	AllRunningGames() ([]domain.Game, error)
-	// FinishedGames returns the latest first, without aborted ones.
+	// FinishedGames returns the latest first, with imported ones but without aborted ones.
 	FinishedGames(userID int64, limit, offset int) ([]domain.Game, error)
 	HasTimedGame(userID int64) (bool, error) // running
 	Record(userID int64) (domain.Record, error)
@@ -137,9 +137,10 @@ type Ntfy interface {
 
 // Engine finds the best move in a position. It answers one question at a time.
 type Engine interface {
-	// Search thinks for a while about the position after the moves. With an Elo above 0 it plays only that
+	// Search thinks for a while about the position after the moves. It starts from a FEN, or empty from the
+	// usual position. With an Elo above 0 it plays only that
 	// well. The evaluation is from the view of the side to move.
-	Search(ctx context.Context, moves []string, elo int, think time.Duration) (domain.Evaluation, error)
+	Search(ctx context.Context, start string, moves []string, elo int, think time.Duration) (domain.Evaluation, error)
 }
 
 // Hasher protects passwords.

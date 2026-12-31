@@ -9,7 +9,7 @@ import PlayerAvatar from '@/components/PlayerAvatar.vue'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { useBusy, useLoad } from '@/lib/busy'
-import { controlText, gameText, other, playerName } from '@/lib/chess'
+import { controlText, gameText, isImported, other, playerName } from '@/lib/chess'
 import { dateText, locale, t } from '@/lib/i18n'
 import { session } from '@/lib/session'
 import type { Color, Game, Profile } from '@/lib/types'
@@ -46,9 +46,11 @@ const outcomes = {
   won: { sign: '+', fill: 'bg-success', text: 'text-success' },
   drawn: { sign: '=', fill: 'bg-muted-foreground', text: 'text-muted-foreground' },
   lost: { sign: '−', fill: 'bg-destructive', text: 'text-destructive' },
+  imported: { sign: '↓', fill: 'bg-info', text: 'text-info' },
 }
 type Outcome = keyof typeof outcomes
 function outcomeOf(game: Game): Outcome {
+  if (isImported(game)) return 'imported'
   if (game.result === '1/2-1/2') return 'drawn'
   return (game.result === '1-0') === (sideOf(game) === 'white') ? 'won' : 'lost'
 }
@@ -65,10 +67,10 @@ function rowOf(game: Game) {
     game,
     side,
     opponent,
-    name: playerName(game, opponent),
+    name: isImported(game) ? t('analysis') : playerName(game, opponent),
     outcome: outcomeOf(game),
     // The usual words for it speak of the opponent, which is wrong for whoever lost.
-    reason: game.reason && t(`by_${game.reason}`),
+    reason: game.reason && !isImported(game) ? t(`by_${game.reason}`) : '',
     change: change < 0 ? `−${-change}` : change ? `+${change}` : '±0',
     changeColor: change < 0 ? 'text-destructive' : change ? 'text-success' : 'text-muted-foreground',
   }
@@ -171,15 +173,21 @@ const days = computed(() => {
                 >
               </span>
               <span class="hidden items-center gap-2 text-muted-foreground @2xl:flex"
-                ><span class="played" :class="r.side" />{{ t(r.side) }}</span
+                ><template v-if="r.outcome !== 'imported'"
+                  ><span class="played" :class="r.side" />{{ t(r.side) }}</template
+                ></span
               >
-              <span class="hidden text-muted-foreground tabular-nums @2xl:block">{{ gameText(r.game) }}</span>
+              <span class="hidden text-muted-foreground tabular-nums @2xl:block">{{
+                r.outcome === 'imported' ? '' : gameText(r.game)
+              }}</span>
               <span class="hidden text-right text-muted-foreground tabular-nums @2xl:block">{{
                 t('moveCount', Math.ceil(r.game.moves.length / 2))
               }}</span>
               <span class="grid justify-items-end gap-0.5 tabular-nums">
                 <span v-if="r.game.rated" class="font-semibold" :class="r.changeColor">{{ r.change }}</span>
-                <span class="flex items-center gap-1.5 text-muted-foreground @2xl:hidden"
+                <span
+                  v-if="r.outcome !== 'imported'"
+                  class="flex items-center gap-1.5 text-muted-foreground @2xl:hidden"
                   ><span class="played" :class="r.side" /><span class="sr-only">{{ t(r.side) }}</span
                   >{{ controlText(r.game) }}</span
                 >

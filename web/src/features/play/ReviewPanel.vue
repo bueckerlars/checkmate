@@ -69,7 +69,7 @@ const text = computed(() => {
   return reason.value
 })
 const title = computed(() => {
-  if (!line.value) return at.value ? moveLabel(props.positions[at.value]!, at.value) : t('gameReview')
+  if (!line.value) return at.value ? moveLabel(props.positions[at.value]!) : t('gameReview')
   return t('instead', props.positions[line.value.from + 1]!.move!.san, props.played)
 })
 /** The better line up to the board. */
@@ -77,7 +77,7 @@ const shown = computed(() =>
   line.value
     ? props.positions
         .slice(line.value.from + 1, at.value + 1)
-        .map((p, i) => (i && p.turn === 'white' ? p.move!.san : moveLabel(p, line.value!.from + 1 + i)))
+        .map((p, i) => (i && p.turn === 'white' ? p.move!.san : moveLabel(p)))
         .join(' ')
     : '',
 )

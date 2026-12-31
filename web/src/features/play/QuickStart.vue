@@ -33,6 +33,7 @@ const entries = computed(() => {
   const engine = [
     { kind: 'engine', piece: 'queen', color: 'black', title: t('playEngine'), text: t('playEngineText') },
     { kind: 'trainer', piece: 'knight', color: 'white', title: t('playCoach'), text: t('playCoachText') },
+    { kind: 'import', piece: 'rook', color: 'black', title: t('importPgn'), text: t('importText') },
   ] as const
   if (friends.value.length)
     return [{ ...friend, title: t('playFriend'), text: t('playFriendText') }, ...(session.engine ? engine : [])]
@@ -66,10 +67,16 @@ const lead = computed(() => props.calm && !last.value)
       <RouterLink
         v-for="(e, i) in entries"
         :key="e.kind"
-        :to="e.kind === 'friend' && !friends.length ? '/friends' : `/games/new/${e.kind}`"
+        :to="
+          e.kind === 'import'
+            ? '/games/import'
+            : e.kind === 'friend' && !friends.length
+              ? '/friends'
+              : `/games/new/${e.kind}`
+        "
         class="flex min-w-0 items-center gap-4 rounded-lg p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         :class="[
-          i ? '' : '@xl:col-span-2',
+          i && !(i % 2 && i === entries.length - 1) ? '' : '@xl:col-span-2',
           !i && lead ? 'bg-primary text-primary-foreground hover:bg-primary/85' : 'bg-card hover:bg-accent',
         ]"
       >

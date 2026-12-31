@@ -9,7 +9,7 @@ import { locale, t } from '@/lib/i18n'
 import type { Game } from '@/lib/types'
 
 const props = defineProps<{ game: Game }>()
-const position = computed(() => replay(props.game.moves).at(-1)!)
+const position = computed(() => replay(props.game.moves, props.game.start).at(-1)!)
 const opponent = computed(() => opponentOf(props.game))
 const name = computed(() => playerName(props.game, opponent.value))
 const mine = computed(() => myTurn(props.game))
