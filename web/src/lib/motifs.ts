@@ -16,9 +16,10 @@ const arrow = (orig: Square, dest: Square, brush = 'green'): DrawShape => ({ ori
 
 /**
  * The most striking reason why a good move is good, if there is a simple one.
+ * `striking` finds only mate and forks, which is quick enough for all moves of a game.
  * shortcut: looks at the board after the move only, not at pinned attackers or longer plans. Ask Stockfish for its line for those.
  */
-export function whyGood(move: Move): Why | undefined {
+export function whyGood(move: Move, striking = false): Why | undefined {
   const { from, to, color: us } = move
   const them = us === 'w' ? 'b' : 'w'
   const before = new Chess(move.before)
@@ -41,6 +42,8 @@ export function whyGood(move: Move): Why | undefined {
 
   const attacked = targets.filter((p) => reaches(p) && worth(p, type))
   if (attacked.length > 1) return { kind: 'fork', targets: attacked, shapes: attacked.map((p) => arrow(to, p.square)) }
+
+  if (striking) return undefined
 
   if (!move.isKingsideCastle() && !move.isQueensideCastle())
     for (const p of targets) {

@@ -80,7 +80,14 @@ const ply = computed({
     ended.value = false
   },
 })
-const review = useReview(id, moves, positions, analysis, ply)
+const review = useReview(
+  id,
+  moves,
+  positions,
+  analysis,
+  ply,
+  computed(() => game.value?.me || undefined),
+)
 /** What the board shows: the game, or the better line that the review plays instead. */
 const track = computed(() => review.line.value?.positions ?? positions.value)
 const at = review.at
@@ -185,7 +192,7 @@ const badge = computed<DrawShape[]>(() => {
     if (reply!.to === positions.value[at - 1]!.move!.to || reply!.isEnPassant()) return []
     at--
   }
-  const mark = analysis.value?.marks[at - 1]
+  const mark = (review.on.value ? review.marks.value : analysis.value?.marks)?.[at - 1]
   return mark ? [markShape(positions.value[at]!.move!.to, mark)] : []
 })
 /** What the opponent is up to. */
@@ -396,7 +403,6 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
       :review="review"
       :positions="track"
       :analysis="analysis"
-      :last="last"
       :played="positions[ply]!.move?.san ?? ''"
     />
     <div class="shrink-0 lg:border-b lg:p-3" :class="tone && [tone, 'max-lg:rounded-lg max-lg:p-3']">
@@ -527,7 +533,7 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
         v-model:ply="review.chosen.value"
         class="max-lg:border-y max-md:-mx-4 max-md:px-2 lg:min-h-32 lg:flex-[1_1_0]"
         :positions="positions"
-        :marks="training && !shown.ratings ? undefined : analysis?.marks"
+        :marks="training && !shown.ratings ? undefined : review.on.value ? review.marks.value : analysis?.marks"
       />
       <AnalysisPanel
         v-if="analysis && game.result && game.result !== '*' && !review.on.value"

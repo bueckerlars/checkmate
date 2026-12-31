@@ -109,23 +109,41 @@ test('the review explains good moves and mistakes', async ({ page, browser, base
   for (const [i, m] of line.entries()) await api(both[i % 2]!, 'POST', `/games/${game}/moves`, { move: m, ply: i })
   await api(other, 'POST', `/games/${game}/resign`)
   await page.goto(`/games/${game}`)
+  await other.goto(`/games/${game}`)
 
+  // White is led to the own mistake and sees nothing about the moves of Black.
+  await expect(page.getByRole('columnheader', { name: 'Blunder' })).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: 'Game review' }).click()
-  const review = page.getByRole('region', { name: 'Game review' })
-  await expect(review).toContainText('The review stops at')
-  // Goes on by itself up to the first big mistake.
-  await expect(review).toContainText(/Mistake|Blunder/, { timeout: 30_000 })
-  await expect(review.getByRole('button', { name: 'Continue' })).toBeVisible()
-
+  const mine = page.getByRole('region', { name: 'Game review' })
+  await expect(mine).toContainText(/3\. Nxc7.*(Mistake|Blunder)/)
+  const dots = mine.locator('svg[role=img] circle')
+  await expect(dots.first()).toBeVisible()
   await page.getByRole('button', { name: /^Qxh2/ }).click()
+  await expect(mine).toContainText('4… Qxh2')
+  await expect(mine).not.toContainText('Blunder')
+  await expect(page.locator('main [data-mark]')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Qxh2', exact: true })).toBeVisible() // without a mark
+  await expect(mine.getByRole('button', { name: 'Show the best move' })).toHaveCount(0)
+  await dots.first().click()
+  await expect(mine).toContainText('3. Nxc7')
+
+  await other.getByRole('button', { name: 'Game review' }).click()
+  const review = other.getByRole('region', { name: 'Game review' })
+  await other.getByRole('button', { name: /^Qxh2/ }).click()
   await expect(review).toContainText('Blunder')
   await review.getByRole('button', { name: 'Show the best move' }).click()
   await expect(review).toContainText('instead of Qxh2')
-  await expect(page.locator('main .cg-shapes [stroke="#003088"]')).toHaveCount(1)
+  await expect(other.locator('main .cg-shapes [stroke="#003088"]')).toHaveCount(1)
   await review.getByRole('button', { name: 'Play it' }).click()
-  await expect(review).toContainText(/4… \S+ 5\. \S+ \S+/, { timeout: 15_000 }) // and what follows
+  await expect(review).toContainText(/4… \S+/)
+  await other.waitForTimeout(2000)
+  await expect(review).not.toContainText('5. ') // only one move, until I ask for more
+  await review.getByRole('button', { name: 'Continue' }).click()
+  await review.getByRole('button', { name: 'Continue' }).click()
+  await expect(review).toContainText(/4… \S+ 5\. \S+ \S+/)
   await review.getByRole('button', { name: 'Got it' }).click()
-  await expect(review).toContainText('5. Rxh2') // the real game goes on
+  await expect(review).toContainText('4… Qxh2') // the real game again, and nothing more to see
+  await expect(review.getByRole('button', { name: 'Done' })).toBeVisible({ timeout: 30_000 })
   await review.getByRole('button', { name: 'Close' }).click()
   await expect(review).toHaveCount(0)
 })

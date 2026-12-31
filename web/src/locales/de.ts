@@ -402,10 +402,8 @@ export const de: Messages = {
   showBest: 'Besten Zug zeigen',
   // review
   gameReview: 'Partieanalyse',
-  review_start: 'Die Analyse hält bei den besten Zügen und den größten Fehlern an.',
-  review_end: 'Das war die Partie.',
+  review_none: 'Keine großen Fehler und keine besonders guten Züge.',
   resume: 'Weiter',
-  pause: 'Pause',
   finish: 'Fertig',
   showBetter: 'Besten Zug zeigen',
   playIt: 'Zug ausführen',

@@ -1,42 +1,26 @@
 <script setup lang="ts">
-import { useElementSize } from '@vueuse/core'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref } from 'vue'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { evaluationText, moveLabel, playerName, sanOf, whiteChance, type Position } from '@/lib/chess'
+import { evaluationText, moveLabel, playerName, sanOf, type Position } from '@/lib/chess'
 import { t } from '@/lib/i18n'
 import type { Analysis, Game } from '@/lib/types'
+import EvaluationGraph from './EvaluationGraph.vue'
 import MarkIcon from './MarkIcon.vue'
-import { isBad, isNotable, markColor } from './marks'
+import { isBad, isNotable } from './marks'
 
 const props = defineProps<{ game: Game; analysis: Analysis; positions: Position[] }>()
 const ply = defineModel<number>('ply', { required: true })
 const showBest = defineModel<boolean>('showBest', { required: true })
 
-const HEIGHT = 80
-const box = useTemplateRef('box')
-const { width } = useElementSize(box)
-
 const evaluations = computed(() => props.analysis.evaluations)
 const done = computed(() => evaluations.value.length >= props.analysis.total)
-const x = (i: number) => 4 + (i / Math.max(props.analysis.total - 1, 1)) * Math.max(width.value - 8, 0)
-const y = (i: number) => 4 + (1 - whiteChance(evaluations.value[i]!)) * (HEIGHT - 8)
-const line = computed(() => evaluations.value.map((_, i) => `${i ? 'L' : 'M'}${x(i)},${y(i)}`).join(''))
-const area = computed(() =>
-  evaluations.value.length
-    ? `${line.value}L${x(evaluations.value.length - 1)},${HEIGHT / 2}L${x(0)},${HEIGHT / 2}Z`
-    : '',
-)
 const notable = computed(() =>
   props.analysis.marks.flatMap((mark, i) => (isNotable(mark) ? [{ ply: i + 1, mark }] : [])),
 )
 
 const hovered = ref<number>()
 const shown = computed(() => Math.min(hovered.value ?? ply.value, evaluations.value.length - 1))
-const at = (event: PointerEvent) => {
-  const share = (event.clientX - box.value!.getBoundingClientRect().left - 4) / (width.value - 8)
-  return Math.min(Math.max(Math.round(share * (props.analysis.total - 1)), 0), evaluations.value.length - 1)
-}
 const label = computed(() => {
   const i = shown.value
   const e = evaluations.value[i]
@@ -64,38 +48,7 @@ const kinds = ['brilliant', 'great', 'best', 'inaccuracy', 'mistake', 'blunder']
         >{{ t('showBest') }}<Switch id="best" v-model="showBest"
       /></Label>
     </div>
-    <div
-      ref="box"
-      class="cursor-pointer touch-pan-y"
-      :title="t('evaluationText')"
-      @pointermove="hovered = at($event)"
-      @pointerleave="hovered = undefined"
-      @click="ply = at($event as PointerEvent)"
-    >
-      <svg
-        v-if="evaluations.length"
-        :width="width"
-        :height="HEIGHT"
-        class="block"
-        role="img"
-        :aria-label="`${t('evaluation')}. ${t('evaluationText')}`"
-      >
-        <line x1="0" :x2="width" :y1="HEIGHT / 2" :y2="HEIGHT / 2" class="stroke-border" />
-        <path :d="area" class="fill-info/15" />
-        <path :d="line" fill="none" class="stroke-info" stroke-width="2" stroke-linejoin="round" />
-        <line :x1="x(shown)" :x2="x(shown)" y1="0" :y2="HEIGHT" class="stroke-muted-foreground" />
-        <circle
-          v-for="m in notable"
-          :key="m.ply"
-          :cx="x(m.ply)"
-          :cy="y(m.ply)"
-          r="4"
-          class="stroke-card"
-          stroke-width="2"
-          :fill="markColor(m.mark)"
-        />
-      </svg>
-    </div>
+    <EvaluationGraph v-model:ply="ply" v-model:hovered="hovered" :analysis="analysis" :dots="notable" />
     <!-- Always there, so that nothing jumps from move to move. -->
     <p class="flex min-h-6 items-center gap-2">
       <template v-if="verdict">
