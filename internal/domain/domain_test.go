@@ -200,16 +200,16 @@ func TestAnalyse(t *testing.T) {
 		{"sacrifice when all wins", "e2e4 e7e5 g1f3 d7d6 f3e5", []Evaluation{{}, {}, {}, {}, {Mate: 3, Best: "f3e5"}, {Mate: 2}}, Best},
 		{"defended piece", "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5c6", []Evaluation{{}, {}, {}, {}, {}, {}, {Best: "b5c6"}, {}}, Best},
 	} {
-		a, err := Analyse(strings.Fields(c.moves), c.evaluations)
+		a, err := Analyse("", strings.Fields(c.moves), c.evaluations)
 		if err != nil || a.Marks[len(a.Marks)-1] != c.want {
 			t.Errorf("%s: %v, %v, want %s", c.name, a.Marks, err, c.want)
 		}
 	}
-	a, err := Analyse([]string{"e2e4", "e7e5"}, []Evaluation{{CP: 0}, {CP: 10}, {CP: 0}})
+	a, err := Analyse("", []string{"e2e4", "e7e5"}, []Evaluation{{CP: 0}, {CP: 10}, {CP: 0}})
 	if err != nil || a.WhiteAccuracy < 99 || a.BlackAccuracy < 95 {
 		t.Errorf("%+v, %v", a, err)
 	}
-	if _, err = Analyse(nil, nil); err != nil {
+	if _, err = Analyse("", nil, nil); err != nil {
 		t.Error(err)
 	}
 }
@@ -237,7 +237,7 @@ func TestHintFor(t *testing.T) {
 		{"g1f3 g8f6 h1g1 a7a6", "g1h1", 0, HintImprove},
 		{"a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 h7h6", "b7a8n", 0, HintPromote},
 	} {
-		got, err := HintFor(strings.Fields(c.moves), Evaluation{Best: c.best, Mate: c.mate})
+		got, err := HintFor("", strings.Fields(c.moves), Evaluation{Best: c.best, Mate: c.mate})
 		if err != nil || got != c.want {
 			t.Errorf("%s, then %s: %q, %v, want %q", c.moves, c.best, got, err, c.want)
 		}

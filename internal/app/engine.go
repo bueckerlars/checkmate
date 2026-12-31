@@ -60,7 +60,7 @@ func (a *App) tryEngineMove(g domain.Game) error {
 	if rand.Float64() < slipChance(g.EngineElo) {
 		move = moves[rand.IntN(len(moves))] // a running game has at least one
 	} else {
-		best, err := a.opponent.Search(a.life, g.Moves, max(g.EngineElo, domain.MinRatedElo), think)
+		best, err := a.opponent.Search(a.life, g.Start, g.Moves, max(g.EngineElo, domain.MinRatedElo), think)
 		if err != nil {
 			return err
 		}
@@ -113,7 +113,7 @@ func effort(g domain.Game, move string, choices int, lead float64) float64 {
 	switch played := len(g.Moves); {
 	case choices == 1:
 		e = 0.3
-	case played < 10, move[2:4] == g.Moves[played-1][2:4]: // the opening, or taking the piece that just moved
+	case g.Start == "" && played < 10, played > 0 && move[2:4] == g.Moves[played-1][2:4]: // the opening, or taking the piece that just moved
 		e = 0.4
 	}
 	return math.Pow(e, min(0.3+0.7*float64(g.EngineElo-domain.MinEngineElo)/1600, 1))
@@ -135,51 +135,74 @@ func (a *App) wakeAnalysis() {
 // watchAnalysis evaluates all positions one after the other, also those of running games. So little is
 // left to do when a game ends. Only the trainer shows it before, see Analysis.
 func (a *App) watchAnalysis() {
+	const pause = time.Minute
+	var failed []int64 // games that must not hold up the others
+	var retry time.Time
 	for {
-		err := a.analyseNext(a.life)
+		if time.Now().After(retry) {
+			failed = nil
+		}
+		id, err := a.analyseNext(a.life, failed)
 		var wait <-chan time.Time
+		wake := a.analyse
 		switch {
 		case a.life.Err() != nil:
 			return
 		case err == nil:
 			continue
-		case !errors.Is(err, domain.ErrNotFound):
-			slog.Error("analysis failed", "error", err)
-			wait = time.After(time.Minute)
-		}
-		if wait != nil {
-			select {
-			case <-wait:
-			case <-a.life.Done():
-				return
+		case errors.Is(err, domain.ErrNotFound):
+			if len(failed) > 0 {
+				wait = time.After(time.Until(retry))
 			}
-			continue
+		default:
+			slog.Error("analysis failed", "game", id, "error", err)
+			if id != 0 {
+				if len(failed) == 0 {
+					retry = time.Now().Add(pause)
+				}
+				failed = append(failed, id)
+				continue
+			}
+			wait, wake = time.After(pause), nil
 		}
 		select {
-		case <-a.analyse:
+		case <-wake:
+		case <-wait:
 		case <-a.life.Done():
 			return
 		}
 	}
 }
 
-func (a *App) analyseNext(ctx context.Context) error {
-	g, err := view(ctx, a, Tx.NextToAnalyse)
+// analyseNext evaluates one position and returns its game, or 0 if it did not get that far.
+func (a *App) analyseNext(ctx context.Context, except []int64) (int64, error) {
+	g, err := view(ctx, a, func(tx Tx) (domain.Game, error) { return tx.NextToAnalyse(except) })
 	if err != nil {
-		return err
+		return 0, err
 	}
+	return g.ID, a.analysePosition(ctx, g)
+}
+
+// analysePosition evaluates the next position of a game.
+func (a *App) analysePosition(ctx context.Context, g domain.Game) error {
 	ply := g.Analysed
-	e, err := a.analyst.Search(ctx, g.Moves[:ply], 0, analysisTime)
+	e, err := a.analyst.Search(ctx, g.Start, g.Moves[:ply], 0, analysisTime)
 	if err != nil {
 		return err
 	}
-	if ply%2 == 1 { // it was Black's view
+	if g.TurnAfter(ply) == domain.Black { // it was Black's view
 		e.CP, e.Mate = -e.CP, -e.Mate
 	}
-	if e.Best == "" && ply == len(g.Moves) && g.Reason == domain.ByMate {
-		e.Mate = 1
-		if g.Result == domain.BlackWins {
-			e.Mate = -1
+	if e.Best == "" && ply == len(g.Moves) {
+		mated, err := g.Mated()
+		if err != nil {
+			return err
+		}
+		if mated {
+			e.Mate = 1
+			if g.Turn() == domain.White {
+				e.Mate = -1
+			}
 		}
 	}
 	return a.run(ctx, func(tx Tx) error {
@@ -217,7 +240,7 @@ func (a *App) Analysis(ctx context.Context, actor Actor, id int64) (AnalysisView
 		}
 		v.Total = len(g.Moves) + 1
 		if v.Evaluations, err = tx.Evaluations(id); err == nil {
-			v.Analysis, err = domain.Analyse(g.Moves, v.Evaluations)
+			v.Analysis, err = domain.Analyse(g.Start, g.Moves, v.Evaluations)
 			if g.Running() && len(v.Evaluations) == v.Total {
 				v.Evaluations[len(g.Moves)].Best = ""
 			}
@@ -236,7 +259,7 @@ func (a *App) Line(ctx context.Context, actor Actor, id int64, ply int) ([]strin
 		return nil, domain.ErrNoEngine
 	}
 	var moves []string
-	var best string
+	var start, best string
 	err := a.store.InReadTx(ctx, func(tx Tx) error {
 		g, err := visibleGame(tx, actor, id)
 		if err != nil {
@@ -252,13 +275,13 @@ func (a *App) Line(ctx context.Context, actor Actor, id int64, ply int) ([]strin
 		if ply < 0 || ply >= len(evaluations) || evaluations[ply].Best == "" {
 			return domain.ErrNotFound
 		}
-		moves, best = g.Moves[:ply:ply], evaluations[ply].Best
+		start, moves, best = g.Start, g.Moves[:ply:ply], evaluations[ply].Best
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	e, err := a.analyst.Search(ctx, append(moves, best), 0, analysisTime) // after the best move, so that the line begins with it
+	e, err := a.analyst.Search(ctx, start, append(moves, best), 0, analysisTime) // after the best move, so that the line begins with it
 	if err != nil {
 		return nil, err
 	}
@@ -298,7 +321,7 @@ func (a *App) Hint(ctx context.Context, actor Actor, id int64, level int) (HintV
 			return v, domain.ErrNoHint // still thinking
 		}
 		e := evaluations[len(g.Moves)]
-		if v.About, err = domain.HintFor(g.Moves, e); err != nil {
+		if v.About, err = domain.HintFor(g.Start, g.Moves, e); err != nil {
 			return
 		}
 		if level >= 2 {

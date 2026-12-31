@@ -23,7 +23,7 @@ const author = (m: Message) =>
   playerName(props.game, props.game.white.id === m.user ? props.game.white : props.game.black)
 const mine = (m: Message) => !!props.game.me && props.game[props.game.me].id === m.user
 const place = (m: Message) =>
-  m.ply && props.positions[m.ply] ? t('atMove', moveLabel(props.positions[m.ply]!, m.ply)) : t('atStart')
+  m.ply && props.positions[m.ply] ? t('atMove', moveLabel(props.positions[m.ply]!)) : t('atStart')
 
 const list = useTemplateRef('list')
 const visible = useElementVisibility(list)

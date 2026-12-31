@@ -24,7 +24,7 @@ const done = computed(() => !!props.analysis && props.analysis.evaluations.lengt
       </dd>
     </template>
     <!-- Missing without Stockfish. -->
-    <template v-if="analysis">
+    <template v-if="analysis && game.moves.length">
       <dt class="text-muted-foreground">{{ t('accuracy') }}</dt>
       <dd v-if="done" class="flex flex-wrap gap-x-4 tabular-nums">
         <span v-for="side in ['white', 'black'] as const" :key="side" class="flex min-w-0 gap-1.5"

@@ -101,11 +101,13 @@ export interface Game {
   rated: boolean
   /** Against Stockfish, with the analysis during the game. */
   trainer: boolean
+  /** The first position as FEN, empty for the usual one. */
+  start: string
   /** Such as e2e4 or e7e8q. */
   moves: string[]
   /** Who offers a draw. */
   offer: Color | ''
-  /** Empty while the game runs, * if it was aborted. */
+  /** Empty while the game runs, * if it was aborted or imported. */
   result: '' | '1-0' | '0-1' | '1/2-1/2' | '*'
   reason:
     | ''
@@ -119,6 +121,7 @@ export interface Game {
     | 'repetition'
     | 'fifty_moves'
     | 'insufficient_material'
+    | 'imported'
   turn_at: number
   /** When I can claim the win, or 0. */
   claim_at: number

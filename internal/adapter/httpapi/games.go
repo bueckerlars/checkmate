@@ -68,12 +68,24 @@ func playEngine(c *request) (any, error) {
 	in, err := decode[struct {
 		Elo     int
 		Trainer bool
+		Start   string // FEN, empty for the usual position
 		settingsJSON
 	}](c)
 	if err != nil {
 		return nil, err
 	}
-	return started(c.app.PlayEngine(c.r.Context(), c.actor, in.Elo, in.Trainer, in.settings()))
+	return started(c.app.PlayEngine(c.r.Context(), c.actor, in.Elo, in.Trainer, in.Start, in.settings()))
+}
+
+func importGame(c *request) (any, error) {
+	in, err := decode[struct {
+		Start string
+		Moves []string
+	}](c)
+	if err != nil {
+		return nil, err
+	}
+	return started(c.app.ImportGame(c.r.Context(), c.actor, in.Start, in.Moves))
 }
 
 func rematch(c *request) (any, error) {

@@ -85,6 +85,7 @@ type gameJSON struct {
 	Increment int           `json:"increment"`
 	Rated     bool          `json:"rated"`
 	Trainer   bool          `json:"trainer"` // the analysis is there during the game
+	Start     string        `json:"start"`   // first position as FEN, empty for the usual one
 	Moves     []string      `json:"moves"`
 	Offer     domain.Color  `json:"offer"`
 	Result    domain.Result `json:"result"`
@@ -150,7 +151,7 @@ func (c *request) toGame(g app.GameView) gameJSON {
 		Black:     playerJSON{g.BlackPlayer.ID, g.BlackPlayer.Name, g.BlackPlayer.Deleted, g.BlackRating, g.BlackChange, black},
 		Me:        me,
 		EngineElo: g.EngineElo, Initial: g.Control.Initial, Increment: g.Control.Increment, Rated: g.Rated, Trainer: g.Trainer,
-		Moves: mapAll(g.Moves, same), Offer: g.Offer, Result: g.Result, Reason: g.Reason,
+		Start: g.Start, Moves: mapAll(g.Moves, same), Offer: g.Offer, Result: g.Result, Reason: g.Reason,
 		TurnAt: g.TurnAt / 1000, EndedAt: g.EndedAt,
 		Messages: mapAll(g.Messages, func(m domain.Message) messageJSON { return messageJSON(m) }),
 	}

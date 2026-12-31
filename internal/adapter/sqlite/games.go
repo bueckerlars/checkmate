@@ -1,13 +1,14 @@
 package sqlite
 
 import (
+	"encoding/json"
 	"strings"
 
 	"checkmate/internal/domain"
 )
 
 const selectGame = `SELECT id, coalesce(white_id, 0), coalesce(black_id, 0), engine_elo, initial, increment, rated, trainer, moves, white_ms, black_ms, turn_at,
-	offer, white_offer, black_offer, result, reason, white_rating, black_rating, white_change, black_change, created_at, ended_at, analysed FROM games `
+	offer, white_offer, black_offer, result, reason, white_rating, black_rating, white_change, black_change, created_at, ended_at, analysed, start FROM games `
 
 // moveList stores moves separated by spaces.
 type moveList []string
@@ -21,7 +22,7 @@ func (m *moveList) Scan(value any) error {
 func gameFields(g *domain.Game) []any {
 	return []any{
 		&g.ID, &g.White, &g.Black, &g.EngineElo, &g.Control.Initial, &g.Control.Increment, &g.Rated, &g.Trainer, (*moveList)(&g.Moves), &g.WhiteMS, &g.BlackMS, &g.TurnAt,
-		&g.Offer, &g.WhiteOffer, &g.BlackOffer, &g.Result, &g.Reason, &g.WhiteRating, &g.BlackRating, &g.WhiteChange, &g.BlackChange, &g.CreatedAt, &g.EndedAt, &g.Analysed,
+		&g.Offer, &g.WhiteOffer, &g.BlackOffer, &g.Result, &g.Reason, &g.WhiteRating, &g.BlackRating, &g.WhiteChange, &g.BlackChange, &g.CreatedAt, &g.EndedAt, &g.Analysed, &g.Start,
 	}
 }
 
@@ -30,9 +31,9 @@ func (t tx) Game(id int64) (domain.Game, error) {
 }
 
 func (t tx) AddGame(g domain.Game) (int64, error) {
-	return t.insert(`INSERT INTO games (white_id, black_id, engine_elo, initial, increment, rated, trainer, white_ms, black_ms, turn_at, white_offer, black_offer, white_rating, black_rating, created_at)
-		VALUES (nullif(?, 0), nullif(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		g.White, g.Black, g.EngineElo, g.Control.Initial, g.Control.Increment, g.Rated, g.Trainer, g.WhiteMS, g.BlackMS, g.TurnAt, g.WhiteOffer, g.BlackOffer, g.WhiteRating, g.BlackRating, g.CreatedAt)
+	return t.insert(`INSERT INTO games (white_id, black_id, engine_elo, initial, increment, rated, trainer, white_ms, black_ms, turn_at, white_offer, black_offer, white_rating, black_rating, created_at, start)
+		VALUES (nullif(?, 0), nullif(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		g.White, g.Black, g.EngineElo, g.Control.Initial, g.Control.Increment, g.Rated, g.Trainer, g.WhiteMS, g.BlackMS, g.TurnAt, g.WhiteOffer, g.BlackOffer, g.WhiteRating, g.BlackRating, g.CreatedAt, g.Start)
 }
 
 func (t tx) UpdateGame(g domain.Game) error {
@@ -51,7 +52,7 @@ func (t tx) AllRunningGames() ([]domain.Game, error) {
 }
 
 func (t tx) FinishedGames(userID int64, limit, offset int) ([]domain.Game, error) {
-	return list(t, gameFields, selectGame+`WHERE result NOT IN ('', '*') AND (white_id = ?1 OR black_id = ?1) ORDER BY ended_at DESC, id DESC LIMIT ?2 OFFSET ?3`,
+	return list(t, gameFields, selectGame+`WHERE (result NOT IN ('', '*') OR reason = 'imported') AND (white_id = ?1 OR black_id = ?1) ORDER BY ended_at DESC, id DESC LIMIT ?2 OFFSET ?3`,
 		userID, limit, offset)
 }
 
@@ -74,8 +75,17 @@ func (t tx) RatingHistory(userID int64) ([]domain.RatingPoint, error) {
 }
 
 // NextToAnalyse prefers games in which someone is waiting for it.
-func (t tx) NextToAnalyse() (domain.Game, error) {
-	return get(t, gameFields, selectGame+`WHERE analysed <= plies AND result != '*' ORDER BY trainer AND result = '' DESC, result = '', id LIMIT 1`)
+func (t tx) NextToAnalyse(except []int64) (domain.Game, error) {
+	ids, err := json.Marshal(append([]int64{}, except...)) // never null, which nothing is NOT IN
+	if err != nil {
+		return domain.Game{}, err
+	}
+	return get(t, gameFields, selectGame+`WHERE analysed <= plies AND (result != '*' OR reason = 'imported') AND id NOT IN (SELECT value FROM json_each(?))
+		ORDER BY trainer AND result = '' DESC, reason = 'imported', result = '', id LIMIT 1`, string(ids))
+}
+
+func (t tx) WaitingImports(userID int64) (int, error) {
+	return get(t, column[int], `SELECT count(*) FROM games WHERE analysed <= plies AND reason = 'imported' AND white_id = ?`, userID)
 }
 
 func (t tx) AddEvaluation(gameID int64, ply int, e domain.Evaluation) error {

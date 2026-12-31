@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Dices, Search, UserPlus } from '@lucide/vue'
 import { useLocalStorage } from '@vueuse/core'
+import { validateFen } from 'chess.js'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ChessBoard from '@/components/ChessBoard.vue'
@@ -74,7 +75,8 @@ const found = computed(() => {
 
 const router = useRouter()
 /** What was chosen on the page before: the kind of opponent, or the id of a friend. */
-const wanted = String(useRoute().params.opponent ?? '')
+const route = useRoute()
+const wanted = String(route.params.opponent ?? '')
 /** Only friends are left to choose from, or nobody. */
 const kind = computed(() => (/^\d/.test(wanted) ? 'friend' : wanted && session.engine ? wanted : ''))
 
@@ -101,8 +103,15 @@ const trainer = computed(() => form.value.opponent === TRAINER)
 const engine = computed(() => form.value.opponent === ENGINE || trainer.value)
 const level = computed(() => t(LEVELS.find(([from]) => form.value.elo >= from)![1]))
 const guessed = computed(() => engine.value && form.value.elo < MIN_RATED_ELO)
-const canBeRated = computed(() => !trainer.value && !guessed.value)
-const ratedText = computed(() => t(trainer.value ? 'trainerUnrated' : guessed.value ? 'strengthGuess' : 'ratedText'))
+/** Go on from this position, which comes from an imported game. */
+const from = computed(() => {
+  const fen = String(route.query.start ?? '')
+  return engine.value && validateFen(fen).ok ? fen : ''
+})
+const canBeRated = computed(() => !trainer.value && !guessed.value && !from.value)
+const ratedText = computed(() =>
+  t(trainer.value ? 'trainerUnrated' : from.value ? 'positionUnrated' : guessed.value ? 'strengthGuess' : 'ratedText'),
+)
 const submitText = computed(() => {
   if (trainer.value) return t('startTraining')
   return engine.value ? t('startGame') : t('challengeName', friendName(Number(form.value.opponent)))
@@ -132,6 +141,7 @@ const setup = computed<Setup>(() => {
     opponent: engine.value ? 0 : Number(opponent),
     elo,
     trainer: trainer.value,
+    start: from.value,
     color,
     initial: minutes! * 60,
     increment: increment!,
@@ -154,6 +164,7 @@ const preview = computed<Game>(() => {
     white: me === 'white' ? mine : theirs,
     black: me === 'white' ? theirs : mine,
     engine_elo: elo,
+    start: from.value,
     moves: [],
     offer: '',
     result: '',
@@ -174,7 +185,7 @@ const bar = (of: Color) => ({
   lead: 0,
   undecided: !form.value.color,
 })
-const start = replay([])[0]!
+const start = computed(() => replay([], from.value)[0]!)
 
 /** My challenge that nobody has answered yet. */
 const sent = ref<Challenge>()
@@ -238,6 +249,7 @@ const [withdrawing, withdraw] = useBusy(async () => {
     <form v-else class="flex min-h-0 min-w-0 flex-1 flex-col" @submit.prevent="submit">
       <h1 class="pt-1 pb-3 text-xl font-semibold tracking-tight lg:px-5 lg:pt-5">{{ title }}</h1>
       <div class="relative grid min-h-0 flex-1 content-start gap-5 pb-5 lg:overflow-y-auto lg:px-5 lg:pt-1">
+        <p v-if="from" class="text-muted-foreground">{{ t('fromPosition') }} {{ t('theirTurn', t(start.turn)) }}.</p>
         <p v-if="refused" role="alert" class="rounded-md bg-muted p-3 text-sm">{{ t('notAccepted') }}</p>
         <fieldset v-if="!kind || kind === 'friend'" class="min-w-0">
           <legend class="mb-2 font-medium">{{ t('opponent') }}</legend>

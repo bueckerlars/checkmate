@@ -53,16 +53,21 @@ func (e Evaluation) WinChance() float64 {
 	return 50 + 50*(2/(1+math.Exp(-0.00368208*float64(e.CP)))-1)
 }
 
-// Analyse compares each position with the one before. The first evaluation belongs to the starting position.
-func Analyse(moves []string, evaluations []Evaluation) (Analysis, error) {
+// Analyse compares each position with the one before. The first evaluation belongs to the starting position,
+// see Game.Start.
+func Analyse(start string, moves []string, evaluations []Evaluation) (Analysis, error) {
 	var a Analysis
 	var sum, count [2]float64
-	position, last := chess.StartingPosition(), chess.NoSquare // where the last move captured
+	last := chess.NoSquare // where the last move captured
+	position, err := startPosition(start)
+	if err != nil {
+		return a, err
+	}
 	for i := 1; i < len(evaluations); i++ {
 		before, after := evaluations[i-1].WinChance(), evaluations[i].WinChance()
-		side := (i - 1) % 2
-		if side == 1 { // as the player sees it
-			before, after = 100-before, 100-after
+		side := 0
+		if position.Turn() == chess.Black { // as the player sees it
+			side, before, after = 1, 100-before, 100-after
 		}
 		loss := max(before-after, 0)
 

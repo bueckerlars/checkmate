@@ -72,6 +72,7 @@ const (
 	ByRepetition Reason = "repetition"
 	ByFifty      Reason = "fifty_moves"
 	ByMaterial   Reason = "insufficient_material"
+	ByImport     Reason = "imported" // was played elsewhere, see ImportGame
 )
 
 // Game is a game between two people, or between one and the engine.
@@ -83,6 +84,7 @@ type Game struct {
 	Control   Control
 	Rated     bool
 	Trainer   bool     // against the engine, with the analysis during the game
+	Start     string   // first position as FEN, empty for the usual one
 	Moves     []string // as in e2e4 or e7e8q
 	WhiteMS   int64    // what was left on the clocks when the turn began
 	BlackMS   int64
@@ -126,11 +128,14 @@ func (g *Game) Running() bool { return g.Result == Running }
 
 func (g *Game) WithEngine() bool { return g.EngineElo > 0 }
 
-func (g *Game) Turn() Color {
-	if len(g.Moves)%2 == 0 {
-		return White
+func (g *Game) Turn() Color { return g.TurnAfter(len(g.Moves)) }
+
+// TurnAfter returns who moves after so many moves.
+func (g *Game) TurnAfter(ply int) Color {
+	if blackBegins := strings.Contains(g.Start, " b "); (ply%2 == 1) != blackBegins {
+		return Black
 	}
-	return Black
+	return White
 }
 
 func (g *Game) Player(c Color) int64 {
@@ -142,12 +147,12 @@ func (g *Game) Player(c Color) int64 {
 
 // ColorOf returns the side of a user, or an empty one for anyone else.
 func (g *Game) ColorOf(userID int64) Color {
-	switch userID {
-	case 0: // the engine is nobody's account
+	switch {
+	case userID == 0, g.Reason == ByImport: // the engine is nobody's account, and nobody plays in an imported game
 		return ""
-	case g.White:
+	case userID == g.White:
 		return White
-	case g.Black:
+	case userID == g.Black:
 		return Black
 	}
 	return ""
@@ -219,9 +224,25 @@ func (g *Game) end(result Result, reason Reason, now time.Time) {
 	g.Result, g.Reason, g.Offer, g.EndedAt = result, reason, "", now.Unix()
 }
 
+// board returns the first position.
+func (g *Game) board() (*chess.Game, error) {
+	options := []func(*chess.Game){chess.IgnoreFivefoldRepetitionDraw(), chess.IgnoreSeventyFiveMoveRuleDraw(), chess.IgnoreInsufficientMaterialDraw()}
+	if g.Start != "" {
+		start, err := chess.FEN(g.Start)
+		if err != nil {
+			return nil, fmt.Errorf("game %d: %w", g.ID, err)
+		}
+		options = append(options, start)
+	}
+	return chess.NewGame(options...), nil
+}
+
 // position replays the moves.
 func (g *Game) position() (*chess.Game, error) {
-	game := chess.NewGame(chess.IgnoreFivefoldRepetitionDraw(), chess.IgnoreSeventyFiveMoveRuleDraw(), chess.IgnoreInsufficientMaterialDraw())
+	game, err := g.board()
+	if err != nil {
+		return nil, err
+	}
 	for _, move := range g.Moves {
 		if err := play(game, move); err != nil {
 			return nil, fmt.Errorf("game %d: %w", g.ID, err)
@@ -250,6 +271,12 @@ func (g *Game) LegalMoves() ([]string, error) {
 		moves = append(moves, m.String())
 	}
 	return moves, nil
+}
+
+// Mated reports whether the side to move is checkmated.
+func (g *Game) Mated() (bool, error) {
+	game, err := g.position()
+	return err == nil && game.Position().Status() == chess.Checkmate, err
 }
 
 // Play makes a move for a side. Call Expire first.
@@ -451,9 +478,16 @@ func (g *Game) PGN(white, black string) (string, error) {
 	if g.Reason != "" {
 		tag("Termination", strings.ReplaceAll(string(g.Reason), "_", " "))
 	}
+	if g.Start != "" {
+		tag("SetUp", "1")
+		tag("FEN", g.Start)
+	}
 	b.WriteString("\n")
 
-	game := chess.NewGame(chess.IgnoreFivefoldRepetitionDraw(), chess.IgnoreSeventyFiveMoveRuleDraw(), chess.IgnoreInsufficientMaterialDraw())
+	game, err := g.board()
+	if err != nil {
+		return "", err
+	}
 	line := 0
 	word := func(s string) {
 		if line+1+len(s) > 80 { // the export format allows no longer lines
@@ -471,8 +505,11 @@ func (g *Game) PGN(white, black string) (string, error) {
 		if err := play(game, move); err != nil {
 			return "", fmt.Errorf("game %d: %w", g.ID, err)
 		}
-		if i%2 == 0 {
-			word(fmt.Sprintf("%d.", i/2+1))
+		number := strings.Fields(before.String())[5]
+		if g.TurnAfter(i) == White {
+			word(number + ".")
+		} else if i == 0 {
+			word(number + "...")
 		}
 		moves := game.Moves()
 		word(chess.AlgebraicNotation{}.Encode(before, moves[len(moves)-1]))
