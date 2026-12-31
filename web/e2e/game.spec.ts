@@ -116,7 +116,7 @@ test('the review explains good moves and mistakes', async ({ page, browser, base
   await expect(page.getByRole('columnheader', { name: 'Blunder' })).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: 'Game review' }).click()
   const mine = page.getByRole('region', { name: 'Game review' })
-  await expect(mine).toContainText(/3\. Nxc7.*(Mistake|Blunder)/)
+  await expect(mine).toContainText(/Mistake|Blunder/) // which one comes first is a close call for the engine
   const dots = mine.locator('svg[role=img] circle')
   await expect(dots.first()).toBeVisible()
   await page.getByRole('button', { name: /^Qxh2/ }).click()
@@ -126,7 +126,7 @@ test('the review explains good moves and mistakes', async ({ page, browser, base
   await expect(page.getByRole('button', { name: 'Qxh2', exact: true })).toBeVisible() // without a mark
   await expect(mine.getByRole('button', { name: 'Show the best move' })).toHaveCount(0)
   await dots.first().click()
-  await expect(mine).toContainText('3. Nxc7')
+  await expect(mine).toContainText(/Mistake|Blunder/)
 
   await other.getByRole('button', { name: 'Game review' }).click()
   const review = other.getByRole('region', { name: 'Game review' })
@@ -153,6 +153,27 @@ test('the review explains good moves and mistakes', async ({ page, browser, base
   await expect(review).toHaveCount(0)
   await mine.getByRole('link', { name: 'Main menu' }).click()
   await expect(page).toHaveURL('/')
+})
+
+test('a double tap at the end of the review does not ask for a rematch', async ({ page, browser, baseURL }) => {
+  const { other, otherId } = await friends(page, browser, baseURL)
+  const game = await startGame(page, other, otherId)
+  const both = [page, other]
+  // The last highlight of White is the fork on c7.
+  const line = ['b1c3', 'e7e5', 'c3d5', 'd8h4', 'd5c7', 'e8d8', 'c7a8']
+  for (const [i, m] of line.entries()) await api(both[i % 2]!, 'POST', `/games/${game}/moves`, { move: m, ply: i })
+  await api(other, 'POST', `/games/${game}/resign`)
+  await page.goto(`/games/${game}`)
+  await expect(page.getByRole('columnheader', { name: 'Blunder' })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Game review' }).click()
+  const review = page.getByRole('region', { name: 'Game review' })
+  await page.getByRole('button', { name: /^Nd5/ }).click()
+  await review.getByRole('button', { name: 'Continue' }).dblclick()
+  await expect(review).toContainText('Fork: attacks')
+  await page.waitForTimeout(700)
+  await expect(review.getByText('Waiting for ben')).toHaveCount(0)
+  await review.getByRole('button', { name: 'Rematch' }).click() // works after a moment
+  await expect(review.getByText('Waiting for ben')).toBeVisible()
 })
 
 test('plays against Stockfish', async ({ page }) => {

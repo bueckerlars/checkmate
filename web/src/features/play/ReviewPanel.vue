@@ -2,7 +2,7 @@
 import { ArrowLeft, Check, ChevronRight, House, Lightbulb, Play, RotateCcw } from '@lucide/vue'
 import { useEventListener } from '@vueuse/core'
 import type { PieceSymbol } from 'chess.js'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { moveLabel, sanOf, type Position } from '@/lib/chess'
 import { t } from '@/lib/i18n'
@@ -52,6 +52,13 @@ const reason = computed(() => {
 const done = computed(() => !!props.analysis && props.analysis.evaluations.length >= props.analysis.total)
 /** Nothing comes after this. */
 const finished = computed(() => !line.value && !upcoming.value && done.value)
+/** A quick second tap on “Continue” must not hit the buttons that take its place. */
+const settled = ref(true)
+watch(finished, (_now, _before, onCleanup) => {
+  settled.value = false
+  const timer = setTimeout(() => (settled.value = true), 500)
+  onCleanup(() => clearTimeout(timer))
+})
 const text = computed(() => {
   if (line.value) return reason.value
   if (!highlights.value.length) return t(done.value ? 'review_none' : 'judging')
@@ -108,7 +115,7 @@ const shown = computed(() =>
         ><Check /> {{ t('understood') }}</Button
       >
     </div>
-    <div v-else class="flex flex-wrap gap-1.5">
+    <div v-else class="flex flex-wrap gap-1.5" :class="finished && !settled && 'pointer-events-none'">
       <Button v-if="bad" class="flex-1" :class="finished && 'basis-full'" :disabled="loading" @click="showBest"
         ><Lightbulb /> {{ t('showBetter') }}</Button
       >
