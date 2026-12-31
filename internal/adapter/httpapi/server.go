@@ -75,6 +75,7 @@ func New(a *app.App, secret []byte, config Config, frontend http.Handler) http.H
 	authed("POST /api/games/{id}/moves", move)
 	authed("POST /api/games/{id}/resign", gameAction((*app.App).Resign))
 	authed("POST /api/games/{id}/abort", gameAction((*app.App).Abort))
+	authed("POST /api/games/{id}/takeback", gameAction((*app.App).TakeBack))
 	authed("POST /api/games/{id}/claim", gameAction((*app.App).Claim))
 	authed("POST /api/games/{id}/draw", gameAction((*app.App).OfferDraw))
 	authed("DELETE /api/games/{id}/draw", gameAction((*app.App).DeclineDraw))

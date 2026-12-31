@@ -57,6 +57,7 @@ var (
 	ErrGameRunning     = Error{KindConflict, "game_running"}
 	ErrCannotAbort     = Error{KindConflict, "cannot_abort"}
 	ErrCannotOfferDraw = Error{KindConflict, "cannot_offer_draw"}
+	ErrCannotTakeBack  = Error{KindConflict, "cannot_take_back"}
 	ErrCannotClaim     = Error{KindConflict, "cannot_claim"}
 	ErrTooManyMessages = Error{KindConflict, "too_many_messages"}
 	ErrNoEngine        = Error{KindUnavailable, "no_engine"}

@@ -131,7 +131,7 @@ func getAnalysis(c *request) (any, error) {
 	return map[string]any{
 		"total": v.Total,
 		"evaluations": mapAll(v.Evaluations, func(e domain.Evaluation) evaluationJSON {
-			return evaluationJSON(e)
+			return evaluationJSON{e.CP, e.Mate, e.Best}
 		}),
 		"marks": mapAll(v.Marks, same),
 		"white": v.WhiteAccuracy,

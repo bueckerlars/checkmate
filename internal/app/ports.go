@@ -107,6 +107,7 @@ type Games interface {
 	// NextToAnalyse returns a game with a position that was not evaluated yet, finished games first.
 	NextToAnalyse() (domain.Game, error)
 	AddEvaluation(gameID int64, ply int, e domain.Evaluation) error // and counts it
+	DropEvaluations(gameID int64, from int) error                   // of this position and all after it
 	Evaluations(gameID int64) ([]domain.Evaluation, error)          // from the starting position on
 
 	Messages(gameID int64) ([]domain.Message, error) // oldest first

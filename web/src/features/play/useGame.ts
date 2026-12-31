@@ -82,8 +82,15 @@ export function useGame(id: number) {
     if (!stopped && current === request && !complete) wait = setTimeout(loadAnalysis, game.value?.result ? 2000 : 400)
   }
   watch(
-    () => [game.value?.result, game.value?.moves.length],
-    ([result]) => {
+    () => [game.value?.result, game.value?.moves.join(' ')] as const,
+    ([result, now = ''], [, before = '']) => {
+      const known = analysis.value
+      if (known && !now.startsWith(before)) {
+        // Something was taken back. What was said about it must not appear next to the new move.
+        const [old, current] = [before.split(' '), now.split(' ')]
+        const same = old.findIndex((move, i) => move !== current[i])
+        analysis.value = { ...known, evaluations: known.evaluations.slice(0, same + 1), marks: known.marks.slice(0, same) } // prettier-ignore
+      }
       if (result === '*') {
         request++
         clearTimeout(wait)

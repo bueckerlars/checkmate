@@ -341,6 +341,24 @@ func canWin(p *chess.Position, c Color) bool {
 	return minor > 1
 }
 
+// TakeBack undoes the last move of a side and the answer to it. Only the trainer allows that.
+// The time that was used stays used.
+func (g *Game) TakeBack(c Color, now time.Time) error {
+	if !g.Running() {
+		return ErrGameOver
+	}
+	keep := len(g.Moves) - 1
+	if c == g.Turn() {
+		keep--
+	}
+	if !g.Trainer || keep < 0 {
+		return ErrCannotTakeBack
+	}
+	g.WhiteMS, g.BlackMS = g.Clocks(now)
+	g.Moves, g.TurnAt = g.Moves[:keep], now.UnixMilli()
+	return nil
+}
+
 func (g *Game) Resign(c Color, now time.Time) error {
 	if !g.Running() {
 		return ErrGameOver

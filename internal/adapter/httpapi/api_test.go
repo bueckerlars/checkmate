@@ -47,7 +47,7 @@ func newServer(t *testing.T) *client {
 	t.Cleanup(func() { _ = store.Close() })
 	core, err := app.New(app.Adapters{
 		Store: store, Hasher: bcrypt.Hasher{Cost: 4}, Verifier: webauthn.Verifier{}, Ntfy: ntfy.Client{Server: "https://ntfy.example.com"},
-		Opponent: lazy{}, Analyst: lazy{}, Now: time.Now,
+		Opponent: lazy{}, Analyst: lazy{}, Now: time.Now, Hurry: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -367,7 +367,15 @@ func TestTrainer(t *testing.T) {
 	if e := evaluated(3); best(e[0]) == "" || best(e[2]) != "" {
 		t.Errorf("got %v", e)
 	}
+	anna.call(200, "POST", game+"/takeback", nil)
+	if e := evaluated(1); best(e[0]) != "" {
+		t.Errorf("after taking back: %v", e)
+	}
+	anna.call(409, "POST", game+"/takeback", nil)
+	anna.call(200, "POST", game+"/moves", obj{"move": "d2d4", "ply": 0})
+	evaluated(3)
 	anna.call(200, "POST", game+"/resign", nil)
+	anna.call(409, "POST", game+"/takeback", nil)
 	if e := evaluated(3); best(e[2]) == "" {
 		t.Errorf("hides the best move after the end: %v", e)
 	}
@@ -378,6 +386,7 @@ func TestTrainer(t *testing.T) {
 
 	normal := fmt.Sprintf("/games/%v", anna.call(200, "POST", "/games", obj{"elo": 1500})["game"])
 	anna.call(409, "GET", normal+"/analysis", nil)
+	anna.call(409, "POST", normal+"/takeback", nil)
 }
 
 func TestDeletedUserLosesRunningGames(t *testing.T) {

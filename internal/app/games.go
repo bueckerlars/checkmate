@@ -208,8 +208,14 @@ func (a *App) changeGame(ctx context.Context, id int64, work func(*domain.Game) 
 		if !g.Running() {
 			return g, domain.ErrGameOver
 		}
+		moves := len(g.Moves)
 		if expired = g.Expire(a.now()); !expired {
 			if err := work(&g); err != nil {
+				return g, err
+			}
+		}
+		if len(g.Moves) < moves {
+			if err := tx.DropEvaluations(id, len(g.Moves)+1); err != nil {
 				return g, err
 			}
 		}
@@ -293,6 +299,11 @@ func (a *App) Move(ctx context.Context, actor Actor, id int64, move string, ply 
 		a.notifyEnd(g, actor.UserID)
 	}
 	return nil
+}
+
+func (a *App) TakeBack(ctx context.Context, actor Actor, id int64) error {
+	_, err := a.asPlayer(ctx, actor, id, func(g *domain.Game, c domain.Color) error { return g.TakeBack(c, a.now()) })
+	return err
 }
 
 func (a *App) Resign(ctx context.Context, actor Actor, id int64) error {

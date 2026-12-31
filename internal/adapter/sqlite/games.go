@@ -79,15 +79,22 @@ func (t tx) NextToAnalyse() (domain.Game, error) {
 }
 
 func (t tx) AddEvaluation(gameID int64, ply int, e domain.Evaluation) error {
-	if err := t.exec(`INSERT INTO evaluations (game_id, ply, cp, mate, best) VALUES (?, ?, ?, ?, ?)`, gameID, ply, e.CP, e.Mate, e.Best); err != nil {
+	if err := t.exec(`INSERT INTO evaluations (game_id, ply, cp, mate, best, lead) VALUES (?, ?, ?, ?, ?, ?)`, gameID, ply, e.CP, e.Mate, e.Best, e.Lead); err != nil {
 		return err
 	}
 	return t.exec(`UPDATE games SET analysed = ? WHERE id = ?`, ply+1, gameID)
 }
 
+func (t tx) DropEvaluations(gameID int64, from int) error {
+	if err := t.exec(`DELETE FROM evaluations WHERE game_id = ? AND ply >= ?`, gameID, from); err != nil {
+		return err
+	}
+	return t.exec(`UPDATE games SET analysed = min(analysed, ?) WHERE id = ?`, from, gameID)
+}
+
 func (t tx) Evaluations(gameID int64) ([]domain.Evaluation, error) {
-	return list(t, func(e *domain.Evaluation) []any { return []any{&e.CP, &e.Mate, &e.Best} },
-		`SELECT cp, mate, best FROM evaluations WHERE game_id = ? ORDER BY ply`, gameID)
+	return list(t, func(e *domain.Evaluation) []any { return []any{&e.CP, &e.Mate, &e.Best, &e.Lead} },
+		`SELECT cp, mate, best, lead FROM evaluations WHERE game_id = ? ORDER BY ply`, gameID)
 }
 
 func (t tx) Messages(gameID int64) ([]domain.Message, error) {

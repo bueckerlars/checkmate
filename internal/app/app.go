@@ -22,6 +22,7 @@ type App struct {
 	opponent  Engine // plays; nil without Stockfish
 	analyst   Engine // evaluates in the background
 	now       func() time.Time
+	hurry     bool
 	limiter   limiter
 	hashing   slots // password hashing must leave processors for everything else
 	pushes    slots // notifications on their way
@@ -50,13 +51,14 @@ type Adapters struct {
 	Opponent Engine
 	Analyst  Engine
 	Now      func() time.Time
+	Hurry    bool // the engine answers without a pause, for tests
 }
 
 func New(d Adapters) (*App, error) {
 	dummyHash, err := d.Hasher.Hash("dummy password")
 	life, stop := context.WithCancel(context.Background())
 	return &App{
-		store: d.Store, hasher: d.Hasher, verifier: d.Verifier, push: d.Push, ntfy: d.Ntfy, opponent: d.Opponent, analyst: d.Analyst, now: d.Now,
+		store: d.Store, hasher: d.Hasher, verifier: d.Verifier, push: d.Push, ntfy: d.Ntfy, opponent: d.Opponent, analyst: d.Analyst, now: d.Now, hurry: d.Hurry,
 		dummyHash: dummyHash, hashing: make(slots, max(1, runtime.GOMAXPROCS(0)/2)), pushes: make(slots, 20),
 		analyse: make(chan struct{}, 1), life: life, stop: stop,
 	}, err

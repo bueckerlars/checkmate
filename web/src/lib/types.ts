@@ -143,7 +143,7 @@ export interface Evaluation {
   mate: number
   best: string
 }
-export type Mark = '' | 'inaccuracy' | 'mistake' | 'blunder'
+export type Mark = 'brilliant' | 'great' | 'best' | 'good' | 'inaccuracy' | 'mistake' | 'blunder'
 export interface Analysis {
   total: number
   /** From the starting position on. */

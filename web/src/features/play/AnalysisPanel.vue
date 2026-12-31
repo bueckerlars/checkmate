@@ -6,7 +6,8 @@ import { Switch } from '@/components/ui/switch'
 import { evaluationText, moveLabel, playerName, sanOf, whiteChance, type Position } from '@/lib/chess'
 import { t } from '@/lib/i18n'
 import type { Analysis, Game } from '@/lib/types'
-import { marks } from './marks'
+import MarkIcon from './MarkIcon.vue'
+import { isBad, isNotable, markColor } from './marks'
 
 const props = defineProps<{ game: Game; analysis: Analysis; positions: Position[] }>()
 const ply = defineModel<number>('ply', { required: true })
@@ -26,7 +27,9 @@ const area = computed(() =>
     ? `${line.value}L${x(evaluations.value.length - 1)},${HEIGHT / 2}L${x(0)},${HEIGHT / 2}Z`
     : '',
 )
-const badMoves = computed(() => props.analysis.marks.flatMap((mark, i) => (mark ? [{ ply: i + 1, mark }] : [])))
+const notable = computed(() =>
+  props.analysis.marks.flatMap((mark, i) => (isNotable(mark) ? [{ ply: i + 1, mark }] : [])),
+)
 
 const hovered = ref<number>()
 const shown = computed(() => Math.min(hovered.value ?? ply.value, evaluations.value.length - 1))
@@ -42,15 +45,18 @@ const label = computed(() => {
   return `${i ? moveLabel(props.positions[i]!, i) : t('atStart')}: ${evaluationText(e, mated)}`
 })
 
-/** What should have been played instead of the move on the board. */
-const better = computed(() => {
+/** How good the move on the board was, and what should have been played instead of a bad one. */
+const verdict = computed(() => {
   const mark = props.analysis.marks[ply.value - 1]
   const best = evaluations.value[ply.value - 1]?.best
-  if (!mark || !best) return undefined
-  return { mark, text: t('bestWas', sanOf(props.positions[ply.value - 1]!.fen, best)) }
+  if (!mark) return undefined
+  return { mark, better: isBad(mark) && best ? t('bestWas', sanOf(props.positions[ply.value - 1]!.fen, best)) : '' }
 })
 const count = (side: 0 | 1, mark: string) => props.analysis.marks.filter((m, i) => m === mark && i % 2 === side).length
 const rows = [
+  { mark: 'brilliant', label: 'brilliant' },
+  { mark: 'great', label: 'greatMoves' },
+  { mark: 'best', label: 'bestMoves' },
   { mark: 'inaccuracy', label: 'inaccuracies' },
   { mark: 'mistake', label: 'mistakes' },
   { mark: 'blunder', label: 'blunders' },
@@ -95,25 +101,28 @@ const rows = [
         <path :d="line" fill="none" class="stroke-primary" stroke-width="2" stroke-linejoin="round" />
         <line :x1="x(shown)" :x2="x(shown)" y1="0" :y2="HEIGHT" class="stroke-muted-foreground" />
         <circle
-          v-for="m in badMoves"
+          v-for="m in notable"
           :key="m.ply"
           :cx="x(m.ply)"
           :cy="y(m.ply)"
           r="4"
           class="stroke-card"
           stroke-width="2"
-          :class="marks[m.mark as keyof typeof marks].fill"
+          :fill="markColor(m.mark)"
         />
       </svg>
     </div>
-    <p v-if="better" class="mt-2">
-      <span class="font-semibold" :class="marks[better.mark as keyof typeof marks].text">{{ t(better.mark) }}</span>.
-      {{ better.text }}
+    <p v-if="verdict" class="mt-2 flex items-center gap-2">
+      <MarkIcon :mark="verdict.mark" named class="size-5" />
+      <span
+        ><span class="font-semibold">{{ t(verdict.mark) }}</span
+        ><template v-if="verdict.better">. {{ verdict.better }}</template></span
+      >
     </p>
     <table v-if="done" class="mt-3 w-full table-fixed">
       <thead>
         <tr class="text-left">
-          <td class="w-2/5" />
+          <td class="w-1/2" />
           <th scope="col" class="truncate pb-1 font-medium">{{ playerName(game, game.white) }}</th>
           <th scope="col" class="truncate pb-1 font-medium">{{ playerName(game, game.black) }}</th>
         </tr>
@@ -126,8 +135,9 @@ const rows = [
         </tr>
         <tr v-for="r in rows" :key="r.mark">
           <th scope="row" class="py-0.5 text-left font-normal text-muted-foreground">
-            {{ t(r.label) }}
-            <span class="font-semibold" :class="marks[r.mark].text" aria-hidden="true">{{ marks[r.mark].sign }}</span>
+            <span class="flex items-center gap-1.5"
+              ><MarkIcon :mark="r.mark" named class="size-4" />{{ t(r.label) }}</span
+            >
           </th>
           <td>{{ count(0, r.mark) }}</td>
           <td>{{ count(1, r.mark) }}</td>
