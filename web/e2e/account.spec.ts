@@ -32,7 +32,7 @@ test('the admin gives roles, blocks and unblocks', async ({ page, browser, baseU
   await openSettings(page, 'Users')
   await expect(page.getByText('Invited by anna')).toBeVisible()
   await menu(page, 'ben', 'Can invite')
-  await expect(page.getByText('Can invite')).toBeVisible()
+  await expect(page.locator('main').getByText('Can invite')).toBeVisible() // not the menu, which closes before it is saved
   await other.reload()
   await openSettings(other, 'Invite links')
   await expect(other.getByRole('button', { name: 'New invite' })).toBeVisible()
@@ -98,6 +98,7 @@ test('notifications can be muted, and the app speaks German', async ({ page }) =
   await register(page, 'anna')
   await openSettings(page, 'Notifications')
   await page.getByRole('switch', { name: 'It is my turn' }).click()
+  await expect(page.getByRole('switch', { name: 'It is my turn' })).not.toBeChecked() // is saved
   await page.reload()
   await expect(page.getByRole('switch', { name: 'It is my turn' })).not.toBeChecked()
   await expect(page.getByRole('switch', { name: 'New message in a game' })).toBeChecked()
