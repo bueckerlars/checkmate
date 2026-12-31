@@ -59,6 +59,10 @@ func TestStockfish(t *testing.T) {
 		t.Errorf("%+v, %v", got, err)
 	}
 
+	if got, err = e.Search(t.Context(), mateInOne, 1320, 100*time.Millisecond); err != nil || got.Lead < 10 {
+		t.Errorf("the lead with an Elo: %+v, %v", got, err)
+	}
+
 	// A canceled search ends at once, and the next one starts a new process.
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()

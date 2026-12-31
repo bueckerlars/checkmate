@@ -462,7 +462,7 @@ func (a *App) notifyEnd(g domain.Game, by int64) {
 }
 
 func (a *App) notifyPlayer(g domain.Game, userID int64, kind, result string) {
-	// Stockfish answers within a second, so nobody has left by then.
+	// Stockfish answers within seconds, so hardly anybody has left by then.
 	if g.WithEngine() || a.hub.watching(userID, g.ID) {
 		return
 	}

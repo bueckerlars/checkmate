@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -15,6 +16,8 @@ import (
 const (
 	moveTime     = 500 * time.Millisecond
 	analysisTime = 500 * time.Millisecond // per position
+	maxPause     = 15 * time.Second       // more would be boring
+	usualLead    = 1.9                    // of the best move in percent, makes an effort of 1
 )
 
 // engineMove lets Stockfish answer. It tries again until there is a move or the game has gone on without one.
@@ -48,26 +51,27 @@ func (a *App) tryEngineMove(g domain.Game) error {
 		}
 		think = max(min(think, time.Duration(left)*time.Millisecond/20), 10*time.Millisecond)
 	}
+	moves, err := g.LegalMoves()
+	if err != nil {
+		return err
+	}
 	var move string
+	lead := usualLead
 	if rand.Float64() < slipChance(g.EngineElo) {
-		moves, err := g.LegalMoves()
-		if err != nil {
-			return err
-		}
 		move = moves[rand.IntN(len(moves))] // a running game has at least one
 	} else {
 		best, err := a.opponent.Search(a.life, g.Moves, max(g.EngineElo, domain.MinRatedElo), think)
 		if err != nil {
 			return err
 		}
-		move = best.Best
+		move, lead = best.Best, best.Lead
 	}
 	select {
-	case <-time.After(time.Until(start.Add(a.pause(g, left)))):
+	case <-time.After(time.Until(start.Add(a.pause(g, left, effort(g, move, len(moves), lead))))):
 	case <-a.life.Done():
 		return a.life.Err()
 	}
-	_, err := a.changeGame(a.life, g.ID, func(now *domain.Game) error {
+	_, err = a.changeGame(a.life, g.ID, func(now *domain.Game) error {
 		if !slices.Equal(now.Moves, g.Moves) { // also after taking back
 			return errNoChange
 		}
@@ -78,18 +82,41 @@ func (a *App) tryEngineMove(g domain.Game) error {
 
 // pause is how long the engine takes at least to answer, because nobody plays at once. The trainer
 // needs a little longer, so that one can see what the own move was worth.
-func (a *App) pause(g domain.Game, left int64) time.Duration {
+func (a *App) pause(g domain.Game, left int64, effort float64) time.Duration {
 	if a.hurry {
 		return 0
 	}
 	pause := 800*time.Millisecond + rand.N(1200*time.Millisecond)
+	if g.Control.Timed() {
+		pause = clockPause(g, left, effort*math.Exp(0.35*rand.NormFloat64())) // mostly near 1, at times much longer
+	}
 	if g.Trainer {
 		pause += 700 * time.Millisecond
 	}
 	if g.Control.Timed() {
-		pause = min(pause, time.Duration(left)*time.Millisecond/20)
+		pause = min(pause, maxPause, time.Duration(left)*time.Millisecond/10)
 	}
 	return pause
+}
+
+// clockPause shares out the time on the clock like a person would. Lichess does it in a similar way.
+func clockPause(g domain.Game, left int64, effort float64) time.Duration {
+	usual := float64(left)/80 + float64(g.Control.Increment)*1000/2
+	return time.Duration(usual * effort * float64(time.Millisecond))
+}
+
+// effort is how long a move takes compared to a usual one. Strong players save time on easy moves for the
+// hard ones, weak players spend it more evenly.
+// shortcut: the factors are guessed, not measured. Tune them if the engine feels too fast or too slow.
+func effort(g domain.Game, move string, choices int, lead float64) float64 {
+	e := 0.6 + 1.4*math.Exp(-lead/1.5) // 2 if the second best move is as good, 0.6 if it is much worse
+	switch played := len(g.Moves); {
+	case choices == 1:
+		e = 0.3
+	case played < 10, move[2:4] == g.Moves[played-1][2:4]: // the opening, or taking the piece that just moved
+		e = 0.4
+	}
+	return math.Pow(e, min(0.3+0.7*float64(g.EngineElo-domain.MinEngineElo)/1600, 1))
 }
 
 // slipChance is how often the engine plays any legal move, to be weaker than Stockfish can be by itself.
