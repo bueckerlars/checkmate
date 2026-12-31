@@ -19,8 +19,7 @@ const props = defineProps<{
   /** The move of the game that the line replaces. */
   played: string
 }>()
-const { playing, line, at, marks, highlights, upcoming, why, chosen, loading, stop, next, play, again, showBest } =
-  props.review
+const { line, at, marks, highlights, upcoming, why, step, chosen, loading, stop, next, again, showBest } = props.review
 
 const names = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' } as const
 const nameOf = (p: { type: PieceSymbol; square: string }) => t('pieceOn', t(names[p.type]), p.square)
@@ -70,8 +69,7 @@ const shown = computed(() =>
 
 <template>
   <section class="text-sm" :aria-label="t('gameReview')">
-    <!-- Silent while the moves go by. -->
-    <div :aria-live="playing ? 'off' : 'polite'">
+    <div aria-live="polite">
       <div class="flex min-h-9 items-center gap-2">
         <MarkIcon v-if="line || mark" :mark="line ? 'best' : mark!" named class="size-6" />
         <p class="min-w-0 flex-1 text-base leading-6 font-semibold">
@@ -94,9 +92,13 @@ const shown = computed(() =>
       </div>
     </div>
     <div v-if="line" class="flex gap-1.5">
-      <Button v-if="at === line.from && !playing" class="flex-1" @click="play"><Play /> {{ t('playIt') }}</Button>
+      <!-- One button for all moves, so that it stays under the finger and keeps the focus. -->
+      <Button v-if="at < positions.length - 1" class="flex-1" @click="step++"
+        ><template v-if="at === line.from"><Play /> {{ t('playIt') }}</template
+        ><template v-else>{{ t('resume') }} <ChevronRight /></template
+      ></Button>
       <Button v-else variant="secondary" class="flex-1" @click="again"><RotateCcw /> {{ t('replayLine') }}</Button>
-      <Button :variant="at === line.from ? 'secondary' : 'default'" class="flex-1" @click="next"
+      <Button :variant="at < positions.length - 1 ? 'secondary' : 'default'" class="flex-1" @click="next"
         ><Check /> {{ t('understood') }}</Button
       >
     </div>

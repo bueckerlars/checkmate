@@ -135,7 +135,12 @@ test('the review explains good moves and mistakes', async ({ page, browser, base
   await expect(review).toContainText('instead of Qxh2')
   await expect(other.locator('main .cg-shapes [stroke="#003088"]')).toHaveCount(1)
   await review.getByRole('button', { name: 'Play it' }).click()
-  await expect(review).toContainText(/4… \S+ 5\. \S+ \S+/, { timeout: 15_000 }) // and what follows
+  await expect(review).toContainText(/4… \S+/)
+  await other.waitForTimeout(2000)
+  await expect(review).not.toContainText('5. ') // only one move, until I ask for more
+  await review.getByRole('button', { name: 'Continue' }).click()
+  await review.getByRole('button', { name: 'Continue' }).click()
+  await expect(review).toContainText(/4… \S+ 5\. \S+ \S+/)
   await review.getByRole('button', { name: 'Got it' }).click()
   await expect(review).toContainText('4… Qxh2') // the real game again, and nothing more to see
   await expect(review.getByRole('button', { name: 'Done' })).toBeVisible({ timeout: 30_000 })
