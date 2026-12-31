@@ -1,0 +1,132 @@
+import { api, drag, expect, expectLast, friends, move, register, startGame, test } from './fixtures'
+
+test('two friends play a game from the challenge to the analysis', async ({
+  page,
+  browser,
+  baseURL,
+  contextOptions,
+}) => {
+  const { other } = await friends(page, browser, baseURL, contextOptions)
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New game' }).first().click()
+  await page.getByRole('combobox', { name: 'Opponent' }).click()
+  await page.getByRole('option', { name: 'ben (1200)' }).click()
+  await page.getByText('5+0', { exact: true }).click()
+  await page.getByText('White', { exact: true }).click()
+  await page.getByRole('button', { name: 'Challenge', exact: true }).click()
+  await expect(page.getByText('Waiting for ben')).toBeVisible()
+
+  await expect(other.getByText('anna challenges you')).toBeVisible()
+  await expect(other.getByText('5+0, Rated, You play Black')).toBeVisible()
+  await other.getByRole('button', { name: 'Accept' }).click()
+  await expect(page).toHaveURL(/\/games\/\d+$/) // on its own
+  await expect(other).toHaveURL(/\/games\/\d+$/)
+
+  await move(page, 'f2f3', 'white')
+  await expectLast(other, 'f3')
+  await move(other, 'e7e5', 'black')
+  await expectLast(page, 'e5')
+
+  await other.getByLabel('Write a message').fill('Are you sure?')
+  await other.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByText('Are you sure?')).toBeVisible()
+
+  await move(page, 'g2g4', 'white')
+  await expectLast(other, 'g4')
+  await move(other, 'd8h4', 'black')
+  await expect(other.getByText('You won by checkmate')).toBeVisible()
+  await expect(page.getByText('You lost by checkmate')).toBeVisible()
+  await expect(page.getByText('(-20)')).toBeVisible()
+
+  // The message leads back to its position.
+  await page.getByRole('button', { name: 'At 1… e5' }).click()
+  await expect(page.getByRole('button', { name: 'e5', exact: true })).toHaveAttribute('aria-current', 'true')
+
+  await expect(page.getByRole('rowheader', { name: 'Accuracy' })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: /^g4/ }).click()
+  await expect(page.getByText('Blunder. ')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Rematch' }).click()
+  await other.goto('/')
+  await other.getByRole('button', { name: 'Accept' }).click()
+  await expect(page.getByText('Your turn').or(page.getByText('ben to move'))).toBeVisible()
+
+  await page.goto('/games')
+  await expect(page.getByText('anna against ben')).toBeVisible()
+  await expect(page.getByText('1180')).toBeVisible()
+})
+
+test('plays against Stockfish', async ({ page }) => {
+  await register(page, 'anna')
+  await page.getByRole('button', { name: 'New game' }).first().click()
+  await page.getByRole('slider', { name: 'Strength' }).fill('800')
+  await expect(page.getByText('the strength is an estimate')).toBeVisible()
+  await page.getByText('No limit', { exact: true }).click()
+  await page.getByText('White', { exact: true }).click()
+  await page.getByRole('button', { name: 'Start game' }).click()
+
+  await page.getByLabel('Enter a move').fill('e5')
+  await page.getByRole('button', { name: 'Play move' }).click()
+  await expect(page.getByRole('alert')).toHaveText('This move is not possible.')
+  await page.getByLabel('Enter a move').fill('e4')
+  await page.getByRole('button', { name: 'Play move' }).click()
+  await expect(page.getByRole('region', { name: 'Moves' }).getByRole('listitem').getByRole('button')).toHaveCount(2)
+
+  await page.getByRole('button', { name: 'Resign' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Resign' }).click()
+  await expect(page.getByText('You lost by resignation')).toBeVisible()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download PGN' }).click()
+  expect((await download).suggestedFilename()).toBe('checkmate-1.pgn')
+})
+
+test('premove, promotion and draw offer', async ({ page, browser, baseURL, contextOptions }) => {
+  const { other, otherId } = await friends(page, browser, baseURL, contextOptions)
+  const game = await startGame(page, other, otherId)
+  const both = [page, other]
+  const line = ['a2a4', 'b7b5', 'a4b5', 'a7a6', 'b5a6', 'c8b7', 'a6b7', 'h7h6']
+  for (const [i, m] of line.entries()) await api(both[i % 2]!, 'POST', `/games/${game}/moves`, { move: m, ply: i })
+  await expectLast(page, 'h6')
+
+  // Black moves in advance.
+  await expectLast(other, 'h6')
+  await move(other, 'g7g6', 'black')
+  await move(page, 'b7a8', 'white')
+  await page.getByRole('button', { name: 'Knight' }).click()
+  await expectLast(page, 'g6')
+  await expect(page.getByRole('button', { name: 'bxa8=N' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Offer draw' }).click()
+  await expect(other.getByText('anna offers a draw.')).toBeVisible()
+  await other.getByRole('button', { name: 'Accept' }).click()
+  await expect(page.getByText('Draw by agreement')).toBeVisible()
+})
+
+test('arrows stay in a game without a limit', async ({ page, browser, baseURL, contextOptions }) => {
+  const { other, otherId } = await friends(page, browser, baseURL, contextOptions)
+  await startGame(page, other, otherId)
+  const arrows = page.locator('main .cg-shapes g[cgHash]')
+
+  await page.getByRole('button', { name: 'Plan with arrows' }).click()
+  await drag(page, 'g1f3', 'white')
+  await expect(arrows).toHaveCount(1)
+  await page.getByRole('button', { name: 'Plan with arrows' }).click()
+  await drag(page, 'd2d4', 'white', 'right')
+  await expect(arrows).toHaveCount(2)
+  await expect(other.locator('main .cg-shapes g[cgHash]')).toHaveCount(0)
+
+  await page.reload()
+  await expect(arrows).toHaveCount(2)
+  await page.getByRole('button', { name: 'Remove arrows' }).click()
+  await expect(arrows).toHaveCount(0)
+})
+
+test('dragging a piece moves it', async ({ page, browser, baseURL, isMobile }) => {
+  test.skip(isMobile, 'uses a mouse')
+  const { other, otherId } = await friends(page, browser, baseURL)
+  await startGame(page, other, otherId, { initial: 300 })
+  await drag(page, 'e2e4', 'white')
+  await expectLast(other, 'e4')
+  await expect(page.getByRole('timer')).toHaveText(['5:00', '5:00'])
+})

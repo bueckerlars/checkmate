@@ -1,0 +1,163 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"math/rand/v2"
+	"time"
+
+	"checkmate/internal/domain"
+)
+
+const (
+	moveTime     = 500 * time.Millisecond
+	analysisTime = 500 * time.Millisecond // per position
+)
+
+// engineMove lets Stockfish answer. It tries again until there is a move or the game has gone on without one.
+func (a *App) engineMove(g domain.Game) {
+	for wait := time.Second; ; wait = min(2*wait, time.Minute) {
+		err := a.tryEngineMove(g)
+		if err == nil || errors.Is(err, domain.ErrGameOver) || errors.Is(err, errNoChange) || a.life.Err() != nil {
+			return
+		}
+		slog.Error("Stockfish did not move", "game", g.ID, "error", err)
+		select {
+		case <-time.After(wait):
+		case <-a.life.Done():
+			return
+		}
+	}
+}
+
+func (a *App) tryEngineMove(g domain.Game) error {
+	if a.opponent == nil { // was there when the game began
+		return domain.ErrNoEngine
+	}
+	color := g.Turn()
+	think := moveTime
+	if g.Control.Timed() {
+		white, black := g.Clocks(a.now())
+		left := white
+		if color == domain.Black {
+			left = black
+		}
+		think = max(min(think, time.Duration(left)*time.Millisecond/20), 10*time.Millisecond)
+	}
+	var move string
+	if rand.Float64() < slipChance(g.EngineElo) {
+		moves, err := g.LegalMoves()
+		if err != nil {
+			return err
+		}
+		move = moves[rand.IntN(len(moves))] // a running game has at least one
+	} else {
+		best, err := a.opponent.Search(a.life, g.Moves, max(g.EngineElo, domain.MinRatedElo), think)
+		if err != nil {
+			return err
+		}
+		move = best.Best
+	}
+	_, err := a.changeGame(a.life, g.ID, func(now *domain.Game) error {
+		if len(now.Moves) != len(g.Moves) {
+			return errNoChange
+		}
+		return now.Play(color, move, a.now())
+	})
+	return err
+}
+
+// slipChance is how often the engine plays any legal move, to be weaker than Stockfish can be by itself.
+// shortcut: guessed, not measured. Measure it against rated players once there are enough games.
+func slipChance(elo int) float64 {
+	return 0.5 * float64(max(domain.MinRatedElo-elo, 0)) / (domain.MinRatedElo - domain.MinEngineElo)
+}
+
+func (a *App) wakeAnalysis() {
+	select {
+	case a.analyse <- struct{}{}:
+	default: // is awake already
+	}
+}
+
+// watchAnalysis evaluates all positions one after the other, also those of running games. So little is
+// left to do when a game ends. Nobody gets to see it before, see Analysis.
+func (a *App) watchAnalysis() {
+	for {
+		err := a.analyseNext(a.life)
+		var wait <-chan time.Time
+		switch {
+		case a.life.Err() != nil:
+			return
+		case err == nil:
+			continue
+		case !errors.Is(err, domain.ErrNotFound):
+			slog.Error("analysis failed", "error", err)
+			wait = time.After(time.Minute)
+		}
+		if wait != nil {
+			select {
+			case <-wait:
+			case <-a.life.Done():
+				return
+			}
+			continue
+		}
+		select {
+		case <-a.analyse:
+		case <-a.life.Done():
+			return
+		}
+	}
+}
+
+func (a *App) analyseNext(ctx context.Context) error {
+	g, err := view(ctx, a, Tx.NextToAnalyse)
+	if err != nil {
+		return err
+	}
+	ply := g.Analysed
+	e, err := a.analyst.Search(ctx, g.Moves[:ply], 0, analysisTime)
+	if err != nil {
+		return err
+	}
+	if ply%2 == 1 { // it was Black's view
+		e.CP, e.Mate = -e.CP, -e.Mate
+	}
+	if e.Best == "" && ply == len(g.Moves) && g.Reason == domain.ByMate {
+		e.Mate = 1
+		if g.Result == domain.BlackWins {
+			e.Mate = -1
+		}
+	}
+	return a.run(ctx, func(tx Tx) error { return tx.AddEvaluation(g.ID, ply, e) })
+}
+
+// AnalysisView is what the engine says about a finished game. It can still be incomplete.
+type AnalysisView struct {
+	domain.Analysis
+	Evaluations []domain.Evaluation // from the starting position on
+	Total       int
+}
+
+// Analysis fails for running games, where it would help to cheat.
+func (a *App) Analysis(ctx context.Context, actor Actor, id int64) (AnalysisView, error) {
+	if a.analyst == nil {
+		return AnalysisView{}, domain.ErrNoEngine
+	}
+	return view(ctx, a, func(tx Tx) (v AnalysisView, err error) {
+		g, err := visibleGame(tx, actor, id)
+		if err != nil {
+			return
+		}
+		if g.Running() {
+			return v, domain.ErrGameRunning
+		}
+		v.Total = len(g.Moves) + 1
+		if v.Evaluations, err = tx.Evaluations(id); err == nil {
+			v.Analysis = domain.Analyse(v.Evaluations)
+		}
+		return
+	})
+}

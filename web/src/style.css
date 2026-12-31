@@ -1,0 +1,171 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/geist';
+@import './components/ui/shadcn.css';
+@import '@lichess-org/chessground/assets/chessground.base.css';
+@import '@lichess-org/chessground/assets/chessground.cburnett.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: 'Geist Variable', sans-serif;
+  --font-heading: var(--font-sans);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-inaccuracy: var(--inaccuracy);
+  --color-mistake: var(--mistake);
+  --color-blunder: var(--blunder);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: oklch(0.975 0.006 225);
+  --foreground: oklch(0.235 0.03 245);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.235 0.03 245);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.235 0.03 245);
+  --primary: oklch(0.43 0.085 235);
+  --primary-foreground: oklch(0.985 0.004 225);
+  --secondary: oklch(0.935 0.014 228);
+  --secondary-foreground: oklch(0.235 0.03 245);
+  --muted: oklch(0.945 0.011 228);
+  --muted-foreground: oklch(0.49 0.028 240);
+  --accent: oklch(0.935 0.016 228);
+  --accent-foreground: oklch(0.235 0.03 245);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.885 0.014 230);
+  --input: oklch(0.86 0.018 230);
+  --ring: oklch(0.6 0.09 235);
+  --radius: 0.375rem;
+  --sidebar: oklch(0.945 0.012 228);
+  --sidebar-foreground: oklch(0.235 0.03 245);
+  --sidebar-accent: oklch(0.9 0.02 230);
+  --sidebar-accent-foreground: oklch(0.235 0.03 245);
+  --sidebar-border: oklch(0.885 0.014 230);
+  --inaccuracy: oklch(0.55 0.12 85);
+  --mistake: oklch(0.55 0.15 50);
+  --blunder: oklch(0.54 0.2 27);
+}
+
+.dark {
+  --background: oklch(0.205 0.02 243);
+  --foreground: oklch(0.94 0.008 228);
+  --card: oklch(0.25 0.023 243);
+  --card-foreground: oklch(0.94 0.008 228);
+  --popover: oklch(0.265 0.024 243);
+  --popover-foreground: oklch(0.94 0.008 228);
+  --primary: oklch(0.79 0.08 228);
+  --primary-foreground: oklch(0.2 0.03 243);
+  --secondary: oklch(0.32 0.027 242);
+  --secondary-foreground: oklch(0.94 0.008 228);
+  --muted: oklch(0.3 0.025 242);
+  --muted-foreground: oklch(0.735 0.024 232);
+  --accent: oklch(0.33 0.029 242);
+  --accent-foreground: oklch(0.94 0.008 228);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(0.35 0.026 242);
+  --input: oklch(0.41 0.03 242);
+  --ring: oklch(0.62 0.08 230);
+  --sidebar: oklch(0.18 0.018 243);
+  --sidebar-foreground: oklch(0.94 0.008 228);
+  --sidebar-accent: oklch(0.28 0.026 242);
+  --sidebar-accent-foreground: oklch(0.94 0.008 228);
+  --sidebar-border: oklch(0.28 0.022 242);
+  --inaccuracy: oklch(0.83 0.13 90);
+  --mistake: oklch(0.76 0.14 60);
+  --blunder: oklch(0.71 0.17 25);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    @apply font-sans;
+  }
+}
+
+/* Messages cover the buttons at the top of phones, so taps go through unless there is something to tap. */
+[data-sonner-toast]:not(:has([data-button])) {
+  pointer-events: none;
+}
+
+/* The board. Chessground creates these elements. */
+cg-board {
+  /* One picture, because separate squares leave seams between them. */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23dfe7ec' d='M0 0h8v8H0z'/%3E%3Cpath fill='%236d8ea6' d='M1 0h1v1h-1zM3 0h1v1h-1zM5 0h1v1h-1zM7 0h1v1h-1zM0 1h1v1h-1zM2 1h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM1 2h1v1h-1zM3 2h1v1h-1zM5 2h1v1h-1zM7 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM1 4h1v1h-1zM3 4h1v1h-1zM5 4h1v1h-1zM7 4h1v1h-1zM0 5h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM1 6h1v1h-1zM3 6h1v1h-1zM5 6h1v1h-1zM7 6h1v1h-1zM0 7h1v1h-1zM2 7h1v1h-1zM4 7h1v1h-1zM6 7h1v1h-1z'/%3E%3C/svg%3E")
+    0 0 / 100% 100%;
+}
+/* Chessground rounds its size down, which would leave a gap at the edge. */
+cg-container {
+  width: 100% !important;
+  height: 100% !important;
+}
+cg-board square.last-move {
+  background-color: rgb(236 197 64 / 45%);
+}
+cg-board square.selected {
+  background-color: rgb(20 70 110 / 45%);
+}
+cg-board square.current-premove {
+  background-color: rgb(190 60 50 / 50%);
+}
+cg-board square.check {
+  background: radial-gradient(rgb(220 30 30 / 90%) 20%, transparent 75%);
+}
+cg-board square.move-dest {
+  background: radial-gradient(rgb(15 45 70 / 45%) 20%, transparent 21%);
+}
+cg-board square.premove-dest {
+  background: radial-gradient(rgb(190 60 50 / 45%) 20%, transparent 21%);
+}
+cg-board square.oc:is(.move-dest, .premove-dest) {
+  background: radial-gradient(transparent 78%, rgb(15 45 70 / 45%) 79%);
+}
+cg-board square:is(.move-dest, .premove-dest):hover {
+  background: rgb(15 45 70 / 30%);
+}
+.cg-wrap coords {
+  font: 600 10px var(--font-sans);
+  color: rgb(20 45 65 / 75%);
+}
+.cg-wrap coords.files {
+  bottom: 1px;
+  left: 0;
+  height: auto;
+  text-transform: none;
+}
+.cg-wrap coords.files coord {
+  flex: 1 1 0;
+  padding-right: 3px;
+  text-align: right;
+}

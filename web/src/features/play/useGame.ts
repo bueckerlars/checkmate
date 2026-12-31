@@ -1,0 +1,99 @@
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { api, ApiError } from '@/lib/api'
+import { useLoad } from '@/lib/busy'
+import { replay, turnOf } from '@/lib/chess'
+import { onGame, openGame } from '@/lib/live'
+import type { Analysis, Game } from '@/lib/types'
+
+/** One game that stays up to date, with my last move on the board before the server has answered. */
+export function useGame(id: number) {
+  const game = shallowRef<Game>()
+  const missing = ref(false)
+  const sent = ref<{ move: string; ply: number }>()
+  /** When the clocks of `game` were right. */
+  const loadedAt = ref(0)
+
+  const [failed, load] = useLoad(async () => {
+    try {
+      game.value = await api<Game>('GET', `/games/${id}`)
+      loadedAt.value = performance.now()
+      if (sent.value && game.value.moves.length > sent.value.ply) sent.value = undefined
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.message !== 'not_found') throw error
+      missing.value = true
+    }
+  })
+
+  const moves = computed(() => {
+    if (!game.value) return []
+    return sent.value ? [...game.value.moves, sent.value.move] : game.value.moves
+  })
+  const positions = computed(() => replay(moves.value))
+
+  async function play(move: string) {
+    const ply = game.value!.moves.length
+    sent.value = { move, ply }
+    try {
+      await api('POST', `/games/${id}/moves`, { move, ply })
+    } catch (error) {
+      sent.value = undefined
+      throw error
+    } finally {
+      await load()
+    }
+  }
+  async function act(method: string, path: string, body?: unknown) {
+    try {
+      return await api<{ game?: number } | null>(method, `/games/${id}${path}`, body)
+    } finally {
+      await load()
+    }
+  }
+
+  // The server ends the game when time is up. The clocks here only count down until it says so.
+  const now = ref(performance.now())
+  const timer = setInterval(() => (now.value = performance.now()), 100)
+  const clocks = computed(() => {
+    const g = game.value
+    if (!g?.initial) return undefined
+    // Whoever has just moved here no longer waits for the network.
+    const running = !g.result && g.moves.length >= 2 && !sent.value ? turnOf(g) : ''
+    const left = (side: 'white' | 'black') =>
+      Math.max(g[side].ms - (side === running ? now.value - loadedAt.value : 0), 0)
+    return { white: left('white'), black: left('black') }
+  })
+
+  // The analysis of a finished game may still be under way.
+  const analysis = shallowRef<Analysis>()
+  let wait: ReturnType<typeof setTimeout> | undefined
+  async function loadAnalysis() {
+    try {
+      analysis.value = await api<Analysis>('GET', `/games/${id}/analysis`)
+    } catch (error) {
+      console.error(error) // tries again below
+    }
+    if (!stopped && (analysis.value?.evaluations.length ?? 0) < (analysis.value?.total ?? 1))
+      wait = setTimeout(loadAnalysis, 2000)
+  }
+  watch(
+    () => game.value?.result,
+    (result) => {
+      if (result && result !== '*') void loadAnalysis()
+    },
+  )
+
+  let stopped = false
+  openGame.value = id
+  const stop = onGame((changed) => {
+    if (!changed || changed === id) void load().catch(console.error) // the next change tries again
+  })
+  onBeforeUnmount(() => {
+    stopped = true
+    stop()
+    clearInterval(timer)
+    clearTimeout(wait)
+    if (openGame.value === id) openGame.value = 0
+  })
+
+  return { game, missing, failed, load, moves, positions, clocks, analysis, play, act }
+}

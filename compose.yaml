@@ -1,0 +1,23 @@
+services:
+  checkmate:
+    image: ghcr.io/bueckerlars/checkmate:latest
+    build: . # used by `docker compose up --build`
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file:
+      - path: .env # optional, see .env.example
+        required: false
+    volumes:
+      - data:/data
+    cpus: 2 # Stockfish analyses in the background
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  data:

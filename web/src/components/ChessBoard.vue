@@ -1,0 +1,116 @@
+<script setup lang="ts">
+import { Chessground } from '@lichess-org/chessground'
+import type { Api } from '@lichess-org/chessground/api'
+import type { DrawShape } from '@lichess-org/chessground/draw'
+import type { Key } from '@lichess-org/chessground/types'
+import { useResizeObserver } from '@vueuse/core'
+import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
+import { destinations, type Position } from '@/lib/chess'
+import { t } from '@/lib/i18n'
+import type { Color } from '@/lib/types'
+
+const props = defineProps<{
+  position: Position
+  orientation: Color
+  /** The side I can move, if any. Before my turn that is a premove. */
+  movable?: Color
+  /** Arrows that belong to the page, such as the best move. */
+  hints?: DrawShape[]
+  /** Taps draw instead of moving pieces. */
+  drawing?: boolean
+  /** Drawings stay when a piece is touched. */
+  keep?: boolean
+  /** Only a picture. */
+  still?: boolean
+}>()
+/** Arrows and marks that the user drew. */
+const shapes = defineModel<DrawShape[]>('shapes', { default: () => [] })
+const emit = defineEmits<{ move: [from: string, to: string, premove: boolean] }>()
+
+const element = useTemplateRef('element')
+const board = shallowRef<Api>()
+
+const config = computed(() => {
+  const { fen, turn, check, move } = props.position
+  const mine = props.movable === turn
+  return {
+    fen,
+    orientation: props.orientation,
+    turnColor: turn,
+    check: check && turn,
+    lastMove: move ? [move.from as Key, move.to as Key] : undefined,
+    movable: { color: props.movable, dests: mine ? destinations(fen) : new Map<Key, Key[]>() },
+  }
+})
+
+onMounted(() => {
+  board.value = Chessground(element.value!, {
+    ...config.value,
+    viewOnly: props.still,
+    coordinates: !props.still,
+    animation: { enabled: !matchMedia('(prefers-reduced-motion: reduce)').matches, duration: 180 },
+    movable: {
+      ...config.value.movable,
+      free: false,
+      events: { after: (from, to, { premove }) => emit('move', from, to, premove) },
+    },
+    premovable: { enabled: true },
+    drawable: {
+      enabled: !props.still,
+      eraseOnMovablePieceClick: !props.keep,
+      shapes: shapes.value,
+      autoShapes: props.hints ?? [],
+      onChange: (drawn) => (shapes.value = [...drawn]),
+    },
+  })
+})
+onBeforeUnmount(() => board.value?.destroy())
+useResizeObserver(element, () => board.value?.redrawAll())
+
+watch(config, (now, before) => {
+  board.value?.set(now)
+  if (now.fen !== before.fen && props.movable === now.turnColor) board.value?.playPremove()
+})
+watch(
+  () => props.hints,
+  (hints) => board.value?.setAutoShapes(hints ?? []),
+)
+watch(shapes, (now) => {
+  if (now !== board.value?.state.drawable.shapes) board.value?.setShapes([...now])
+})
+
+/** Shows the pieces as they were, after a move that was not made. */
+defineExpose({ reset: () => board.value?.set({ ...config.value, premovable: { enabled: true } }) })
+
+// Fingers have no right button, so a layer above the board takes the taps while drawing.
+let drawnFrom: Key | undefined
+const keyAt = (event: PointerEvent) => board.value?.getKeyAtDomPos([event.clientX, event.clientY])
+function startDrawing(event: PointerEvent) {
+  drawnFrom = keyAt(event)
+}
+function endDrawing(event: PointerEvent) {
+  const to = keyAt(event)
+  if (!drawnFrom || !to) return
+  const shape: DrawShape = { orig: drawnFrom, dest: to === drawnFrom ? undefined : to, brush: 'green' }
+  const others = shapes.value.filter((s) => s.orig !== shape.orig || s.dest !== shape.dest)
+  shapes.value = others.length < shapes.value.length ? others : [...others, shape]
+  drawnFrom = undefined
+}
+</script>
+
+<template>
+  <div
+    class="relative aspect-square w-full"
+    :role="still ? undefined : 'group'"
+    :aria-label="still ? undefined : t('board')"
+  >
+    <div ref="element" class="size-full" :aria-hidden="still" />
+    <div
+      v-if="drawing"
+      class="absolute inset-0 z-10 cursor-crosshair touch-none"
+      @pointerdown="startDrawing"
+      @pointerup="endDrawing"
+    />
+    <slot />
+  </div>
+</template>
