@@ -62,7 +62,7 @@ const route = useRoute()
         <Moon /> {{ t('darkMode') }}
         <span
           aria-hidden="true"
-          class="ml-auto flex h-4.5 w-8 items-center rounded-full bg-input p-px transition-colors group-data-[state=checked]/theme:bg-primary"
+          class="ml-auto flex h-4.5 w-8 items-center rounded-full bg-input p-px transition-colors group-data-[state=checked]/theme:bg-info"
           ><span
             class="size-4 rounded-full bg-background transition-transform group-data-[state=checked]/theme:translate-x-3.5"
         /></span>

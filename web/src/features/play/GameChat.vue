@@ -42,7 +42,7 @@ watch(
       <li v-if="!game.messages.length" class="text-muted-foreground">{{ t('noMessages') }}</li>
       <li v-for="m in game.messages" :key="m.id" :title="timeText(m.created_at)">
         <div class="flex items-baseline justify-between gap-3">
-          <span class="truncate font-medium" :class="mine(m) && 'text-primary'">{{ author(m) }}</span>
+          <span class="truncate font-medium" :class="mine(m) && 'text-info'">{{ author(m) }}</span>
           <button
             type="button"
             class="shrink-0 rounded text-xs text-muted-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"

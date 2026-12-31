@@ -24,7 +24,7 @@ const name = computed(() => playerName(props.game, opponentOf(props.game)))
       :class="myTurn(game) && 'ring-3 ring-primary'"
     />
     <p class="mt-2 truncate font-medium group-hover:underline">{{ name }}</p>
-    <p class="text-sm" :class="myTurn(game) ? 'font-medium text-primary' : 'text-muted-foreground'">
+    <p class="text-sm" :class="myTurn(game) ? 'font-medium text-foreground' : 'text-muted-foreground'">
       {{ myTurn(game) ? t('yourTurn') : t('theirTurn', name) }}
     </p>
     <p class="text-sm text-muted-foreground">{{ gameText(game) }}</p>

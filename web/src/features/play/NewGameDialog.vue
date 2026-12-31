@@ -134,7 +134,7 @@ const [busy, submit] = useBusy(async () => {
             min="400"
             max="3190"
             step="10"
-            class="h-6 w-full accent-primary"
+            class="h-6 w-full accent-info"
           />
           <p v-if="form.elo < MIN_RATED_ELO" class="text-xs text-muted-foreground">{{ t('strengthGuess') }}</p>
         </div>

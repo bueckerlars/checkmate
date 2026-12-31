@@ -74,7 +74,7 @@ const rows = [
         {{ t('analysing', evaluations.length, analysis.total) }}
       </p>
       <progress
-        class="h-1.5 w-full accent-primary"
+        class="h-1.5 w-full accent-info"
         :value="evaluations.length"
         :max="analysis.total"
         :aria-label="t('analysis')"
@@ -97,8 +97,8 @@ const rows = [
         :aria-label="`${t('evaluation')}. ${t('evaluationText')}`"
       >
         <line x1="0" :x2="width" :y1="HEIGHT / 2" :y2="HEIGHT / 2" class="stroke-border" />
-        <path :d="area" class="fill-primary/15" />
-        <path :d="line" fill="none" class="stroke-primary" stroke-width="2" stroke-linejoin="round" />
+        <path :d="area" class="fill-info/15" />
+        <path :d="line" fill="none" class="stroke-info" stroke-width="2" stroke-linejoin="round" />
         <line :x1="x(shown)" :x2="x(shown)" y1="0" :y2="HEIGHT" class="stroke-muted-foreground" />
         <circle
           v-for="m in notable"

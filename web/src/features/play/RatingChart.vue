@@ -51,7 +51,7 @@ function hover(event: PointerEvent) {
           <line :x1="LEFT" :x2="width" :y1="scale.y(r)" :y2="scale.y(r)" class="stroke-border" />
           <text x="0" :y="scale.y(r) + 4" class="fill-muted-foreground text-xs tabular-nums">{{ r }}</text>
         </g>
-        <path :d="path" fill="none" class="stroke-primary" stroke-width="2" stroke-linejoin="round" />
+        <path :d="path" fill="none" class="stroke-info" stroke-width="2" stroke-linejoin="round" />
         <line
           v-if="hovered !== undefined"
           :x1="scale.x(shown)"
@@ -64,7 +64,7 @@ function hover(event: PointerEvent) {
           :cx="scale.x(shown)"
           :cy="scale.y(ratings[shown]![1])"
           r="4"
-          class="fill-primary stroke-background"
+          class="fill-info stroke-background"
           stroke-width="2"
         />
       </svg>
