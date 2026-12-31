@@ -18,7 +18,7 @@ import {
   X,
 } from '@lucide/vue'
 import { useEventListener, useLocalStorage } from '@vueuse/core'
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, type VNode, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ChessBoard from '@/components/ChessBoard.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -347,14 +347,15 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
             @click.self="cancelPromotion"
             @keydown.esc="cancelPromotion"
           >
-            <div class="flex rounded-lg bg-popover p-1.5 shadow-lg">
+            <div class="flex gap-1.5 rounded-lg bg-popover p-1.5 shadow-lg">
               <button
                 v-for="(p, i) in pieces"
                 :key="p.piece"
-                :ref="(e) => !i && (e as HTMLElement | null)?.focus()"
                 type="button"
-                class="cg-wrap relative size-14 rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:size-16"
+                class="cg-wrap relative size-14 rounded-md ring-primary outline-none hover:ring-3 focus-visible:ring-3 sm:size-18"
+                :class="game.me === 'black' ? 'bg-board-light' : 'bg-board-dark'"
                 :aria-label="t(p.role)"
+                @vue:mounted="({ el }: VNode) => !i && el!.focus()"
                 @click="promote(p.piece)"
               >
                 <component :is="'piece'" :class="[p.role, game.me]" class="promotion-piece" />
