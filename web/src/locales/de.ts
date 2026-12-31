@@ -126,6 +126,7 @@ export const de: Messages = {
   games: 'Partien',
   friends: 'Freunde',
   passwordText: 'Danach sind deine anderen Geräte abgemeldet.',
+  puzzle: 'Paris, 1858. Weiß am Zug, matt in zwei.',
   loginText: 'Melde dich an, um weiterzuspielen.',
   registerText: 'Wähle einen Namen, unter dem dich deine Freunde finden.',
   resetText: 'Danach bist du angemeldet. Deine Passkeys werden entfernt.',
@@ -221,6 +222,10 @@ export const de: Messages = {
   gameStarted: 'Deine Herausforderung wurde angenommen',
   openGame: 'Partie öffnen',
   // friends
+  friendNeedsInvite: 'Freunde ohne Konto brauchen einen Einladungslink von dir.',
+  friendAsksAdmin: 'Freunde ohne Konto brauchen einen Einladungslink. Frag den Admin danach.',
+  friendRegisters: (address: string) => `Freunde ohne Konto können sich auf ${address} registrieren.`,
+  createInvite: 'Einladungslink erstellen',
   addFriend: 'Freund hinzufügen',
   friendName: 'Genauer Username',
   requestSent: 'Anfrage gesendet',
@@ -233,6 +238,9 @@ export const de: Messages = {
   removeFriendText: 'Ihr könnt euch nicht mehr herausfordern. Laufende Partien gehen weiter.',
   viewProfile: 'Profil und Partien',
   // profile
+  noRatings: 'Die Linie beginnt mit der ersten gewerteten Partie.',
+  moveCount: (n: number) => (n === 1 ? '1 Zug' : `${n} Züge`),
+  byAbsence: 'nach 14 Tagen ohne Zug',
   rating: 'Wertung',
   ratingHistory: 'Wertungsverlauf',
   ratingAfter: (rating: number, date: string) => `${rating} am ${date}`,

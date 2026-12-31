@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import EmptyState from '@/components/EmptyState.vue'
 import { Button } from '@/components/ui/button'
 import { errorText, t } from '@/lib/i18n'
 
@@ -8,9 +7,11 @@ const retry = () => location.reload()
 </script>
 
 <template>
-  <main class="mx-auto flex min-h-dvh max-w-lg flex-col justify-center p-4">
-    <EmptyState title="checkmate" :text="errorText(code)">
-      <Button size="lg" @click="retry">{{ t('retry') }}</Button>
-    </EmptyState>
+  <main class="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-5">
+    <h1 class="flex items-center gap-2.5 text-lg font-semibold">
+      <img src="/icon.svg" alt="" class="size-9 rounded-md" /> checkmate
+    </h1>
+    <p class="text-lg">{{ errorText(code) }}</p>
+    <Button size="lg" class="justify-self-start" @click="retry">{{ t('retry') }}</Button>
   </main>
 </template>

@@ -70,7 +70,7 @@ async function remove() {
     <CardContent v-if="!passkeys && failed"><PageSkeleton failed @retry="load" /></CardContent>
     <CardContent v-else-if="passkeys?.length" class="grid gap-1">
       <div v-for="p in passkeys" :key="p.id" class="flex min-h-9 items-center gap-2">
-        <span class="min-w-0 flex-1 truncate">{{ p.name }}</span>
+        <span class="min-w-0 flex-1 truncate font-medium">{{ p.name }}</span>
         <span class="text-muted-foreground">{{ new Date(p.created_at * 1000).toLocaleDateString(locale) }}</span>
         <Button
           variant="ghost"

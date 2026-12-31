@@ -122,6 +122,7 @@ export const en = {
   games: 'Games',
   friends: 'Friends',
   passwordText: 'Changing it logs out your other devices.',
+  puzzle: 'Paris, 1858. White to move, mate in two.',
   loginText: 'Log in to continue your games.',
   registerText: 'Choose a name your friends will find you by.',
   resetText: 'You will be logged in afterwards. Your passkeys will be removed.',
@@ -217,6 +218,10 @@ export const en = {
   gameStarted: 'Your challenge was accepted',
   openGame: 'Open game',
   // friends
+  friendNeedsInvite: 'Friends without an account need an invite link from you.',
+  friendAsksAdmin: 'Friends without an account need an invite link. Ask the admin for one.',
+  friendRegisters: (address: string) => `Friends without an account can create one at ${address}.`,
+  createInvite: 'Create an invite link',
   addFriend: 'Add friend',
   friendName: 'Exact username',
   requestSent: 'Request sent',
@@ -229,6 +234,9 @@ export const en = {
   removeFriendText: 'You can no longer challenge each other. Running games go on.',
   viewProfile: 'Profile and games',
   // profile
+  noRatings: 'The line starts with the first rated game.',
+  moveCount: (n: number) => (n === 1 ? '1 move' : `${n} moves`),
+  byAbsence: 'after 14 days without a move',
   rating: 'Rating',
   ratingHistory: 'Rating over time',
   ratingAfter: (rating: number, date: string) => `${rating} on ${date}`,

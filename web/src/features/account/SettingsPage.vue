@@ -1,21 +1,10 @@
 <script setup lang="ts">
-import {
-  Bell,
-  ChevronRight,
-  CircleUser,
-  DoorOpen,
-  Info,
-  KeyRound,
-  LogOut,
-  Palette,
-  Trash2,
-  UserPlus,
-  Users,
-} from '@lucide/vue'
+import { Bell, ChevronRight, DoorOpen, Info, KeyRound, LogOut, Palette, Trash2, UserPlus, Users } from '@lucide/vue'
 import type { Component } from 'vue'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
+import PlayerAvatar from '@/components/PlayerAvatar.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -104,11 +93,11 @@ const [busy, deleteAccount] = useBusy(async () => {
       <nav :aria-label="t('settings')" class="grid gap-5">
         <RouterLink
           to="/settings/profile"
-          class="flex items-center gap-3 rounded-xl bg-card p-3 ring-1 ring-foreground/10 outline-none focus-visible:ring-2 focus-visible:ring-ring lg:rounded-lg lg:p-2 lg:ring-0 lg:hover:bg-sidebar-accent"
-          :class="section === 'profile' ? 'lg:bg-sidebar-accent' : 'lg:bg-transparent'"
+          class="flex items-center gap-3 rounded-lg border bg-card p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring lg:border-transparent lg:p-2 lg:hover:bg-accent"
+          :class="section === 'profile' ? 'lg:bg-accent' : 'lg:bg-transparent'"
           :aria-current="section === 'profile' ? 'page' : undefined"
         >
-          <CircleUser class="size-8 shrink-0 text-muted-foreground" stroke-width="1.5" />
+          <PlayerAvatar :id="session.user.id" :name="session.user.username" />
           <span class="min-w-0 flex-1">
             <span class="block truncate font-medium">{{ session.user.username }}</span>
             <span class="block truncate text-xs text-muted-foreground">{{ t('profile') }}</span>
@@ -118,14 +107,14 @@ const [busy, deleteAccount] = useBusy(async () => {
         <div v-for="(g, i) in groups" :key="i">
           <h2 v-if="g.title" class="mb-1.5 px-3 text-xs font-medium text-muted-foreground lg:px-2">{{ g.title }}</h2>
           <div
-            class="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 lg:grid lg:gap-0.5 lg:divide-y-0 lg:overflow-visible lg:rounded-none lg:bg-transparent lg:ring-0"
+            class="divide-y overflow-hidden rounded-lg border bg-card lg:grid lg:gap-0.5 lg:divide-y-0 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent"
           >
             <RouterLink
               v-for="item in g.items"
               :key="item.id"
               :to="`/settings/${item.id}`"
-              class="flex items-center gap-3 px-3 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset lg:rounded-lg lg:px-2 lg:py-1.5 lg:hover:bg-sidebar-accent"
-              :class="section === item.id && 'font-medium lg:bg-sidebar-accent'"
+              class="flex items-center gap-3 px-3 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset lg:rounded-md lg:px-2 lg:py-2 lg:hover:bg-accent"
+              :class="section === item.id && 'font-medium lg:bg-accent'"
               :aria-current="section === item.id ? 'page' : undefined"
             >
               <component :is="item.icon" class="size-4 shrink-0 text-muted-foreground" />
@@ -140,16 +129,20 @@ const [busy, deleteAccount] = useBusy(async () => {
     <section :aria-label="t(section)" class="max-w-2xl min-w-0" :class="!chosen && 'max-lg:hidden'">
       <BackButton to="/settings" class="lg:hidden" />
       <h2 class="mb-6 text-2xl font-semibold tracking-tight lg:text-xl lg:leading-8">{{ t(section) }}</h2>
-      <div class="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <!-- One surface for the whole section. Lines separate its parts. -->
+      <div class="divide-y overflow-hidden rounded-lg border bg-card">
         <template v-if="section === 'profile'">
-          <Card class="py-0">
-            <div class="divide-y">
-              <button type="button" class="settings-action" @click="logout"><LogOut /> {{ t('logout') }}</button>
-              <button type="button" class="settings-action text-destructive" @click="askToDelete">
-                <Trash2 /> {{ t('deleteAccount') }}
-              </button>
+          <div class="flex items-center gap-4 px-4 py-5 sm:px-5">
+            <PlayerAvatar :id="session.user.id" :name="session.user.username" class="size-12 text-xl" />
+            <div class="min-w-0">
+              <p class="font-semibold wrap-break-word">{{ session.user.username }}</p>
+              <p class="text-sm text-muted-foreground">{{ t(`role_${session.user.role}`) }}</p>
             </div>
-          </Card>
+          </div>
+          <button type="button" class="settings-action" @click="logout"><LogOut /> {{ t('logout') }}</button>
+          <button type="button" class="settings-action text-destructive" @click="askToDelete">
+            <Trash2 /> {{ t('deleteAccount') }}
+          </button>
         </template>
         <Card v-else-if="section === 'appearance'">
           <CardContent class="grid gap-4">
@@ -192,7 +185,7 @@ const [busy, deleteAccount] = useBusy(async () => {
         <Card v-else-if="section === 'about'">
           <CardContent class="grid gap-4">
             <div class="flex items-center gap-3">
-              <img src="/icon.svg" alt="" class="size-12 rounded-xl" />
+              <img src="/icon.svg" alt="" class="size-12 rounded-lg" />
               <div class="min-w-0">
                 <p class="font-medium">checkmate</p>
                 <p class="text-sm text-muted-foreground">{{ session.version }}</p>
@@ -230,7 +223,7 @@ const [busy, deleteAccount] = useBusy(async () => {
 <style scoped>
 @reference '../../style.css';
 .settings-action {
-  @apply flex w-full items-center gap-3 px-4 py-3 text-left font-medium outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset;
+  @apply flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm font-medium outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5;
 }
 .settings-action :deep(svg) {
   @apply size-4;
