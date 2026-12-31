@@ -114,6 +114,8 @@ test('arrows stay in a game without a limit', async ({ page, browser, baseURL, c
   await page.getByRole('button', { name: 'Plan with arrows' }).click()
   await drag(page, 'd2d4', 'white', 'right')
   await expect(arrows).toHaveCount(2)
+  await expect(arrows.locator('line')).toHaveCount(1)
+  await expect(arrows.locator('path')).toHaveAttribute('d', /^M2.5,3.5V1.5H1.6/) // the knight goes up, then left
   await expect(other.locator('main .cg-shapes g[cgHash]')).toHaveCount(0)
 
   await page.reload()

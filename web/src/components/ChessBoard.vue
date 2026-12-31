@@ -3,7 +3,7 @@ import { Chessground } from '@lichess-org/chessground'
 import type { Api } from '@lichess-org/chessground/api'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
-import { useResizeObserver } from '@vueuse/core'
+import { useMutationObserver, useResizeObserver } from '@vueuse/core'
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { destinations, type Position } from '@/lib/chess'
 import { t } from '@/lib/i18n'
@@ -65,6 +65,32 @@ onMounted(() => {
   })
 })
 onBeforeUnmount(() => board.value?.destroy())
+
+/** Arrows of a knight go around the corner, like the piece: first the long way, then the short one. */
+function bendKnightArrows() {
+  for (const line of element.value?.querySelectorAll('.cg-shapes line') ?? []) {
+    const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map((name) => Number(line.getAttribute(name))) as [number, number, number, number] // prettier-ignore
+    // Chessground ends the line a little before the middle of the square, always by less than half a square.
+    const gap = Math.hypot(1, 2) - Math.hypot(x2 - x1, y2 - y1)
+    const [dx, dy] = [Math.round(x2 - x1), Math.round(y2 - y1)]
+    if (Math.abs(dx * dy) !== 2 || gap < 0 || gap > 0.5) continue
+    const upFirst = Math.abs(dy) === 2
+    const path = document.createElementNS(line.namespaceURI, 'path')
+    path.setAttribute(
+      'd',
+      upFirst
+        ? `M${x1},${y1}V${y1 + dy}H${x1 + dx - Math.sign(dx) * gap}`
+        : `M${x1},${y1}H${x1 + dx}V${y1 + dy - Math.sign(dy) * gap}`,
+    )
+    path.setAttribute('fill', 'none')
+    path.setAttribute('stroke-linejoin', 'round')
+    for (const name of ['stroke', 'stroke-width', 'stroke-linecap', 'marker-end', 'opacity'])
+      path.setAttribute(name, line.getAttribute(name)!)
+    line.replaceWith(path)
+  }
+}
+// Runs before the browser paints, so the straight line is never visible, not even while drawing.
+useMutationObserver(element, bendKnightArrows, { childList: true, subtree: true })
 useResizeObserver(element, () => board.value?.redrawAll())
 
 watch(config, (now, before) => {
