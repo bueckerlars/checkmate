@@ -19,6 +19,8 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-board-light: #dfe7ec;
+  --color-board-dark: #6d8ea6;
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
   --color-success: var(--success);

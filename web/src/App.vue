@@ -5,12 +5,14 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { Toaster } from '@/components/ui/sonner'
 import UserMenu from '@/features/account/UserMenu.vue'
+import { api } from '@/lib/api'
 import { myTurn } from '@/lib/chess'
 import { locale, t } from '@/lib/i18n'
 import { followChanges, lobby, openGame, startedGame } from '@/lib/live'
 import { pushOn, syncPush } from '@/lib/push'
 import { session } from '@/lib/session'
 import { theme } from '@/lib/theme'
+import type { User } from '@/lib/types'
 
 const route = useRoute()
 const router = useRouter()
@@ -89,6 +91,16 @@ watch(
   { flush: 'post' },
 )
 
+// The sidebar shows my rating, which changes when a rated game ends.
+watch(
+  () => lobby.value?.games.length,
+  async (_, before) => {
+    if (before === undefined) return
+    const { user } = await api<{ user: User | null }>('GET', '/status')
+    if (user && user.id === session.user?.id) session.user.rating = user.rating
+  },
+)
+
 watch([() => session.user?.id, pushOn, locale], syncPush, { immediate: true })
 
 // Session ended elsewhere, for example by a password change.
@@ -108,59 +120,64 @@ watch(
 </script>
 
 <template>
-  <div v-if="session.user && !route.meta.public" class="min-h-dvh md:pl-56">
-    <aside class="fixed inset-y-0 left-0 hidden w-56 flex-col border-r bg-sidebar p-3 text-sidebar-foreground md:flex">
+  <div v-if="session.user && !route.meta.public" class="min-h-dvh md:pl-18 lg:pl-60">
+    <aside class="fixed inset-y-0 left-0 hidden w-18 flex-col bg-sidebar p-3 text-sidebar-foreground md:flex lg:w-60">
       <RouterLink
         to="/"
-        class="mb-4 flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        class="mb-5 flex items-center gap-3 rounded-lg p-2 text-lg font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <img src="/icon.svg" alt="" class="size-7 rounded-md" /> checkmate
+        <img src="/icon.svg" alt="" class="size-8 rounded-md" />
+        <span class="md:max-lg:sr-only">checkmate</span>
       </RouterLink>
       <nav class="flex flex-col gap-1">
         <RouterLink
           v-for="link in links"
           :key="link.to"
           :to="link.to"
-          class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring"
-          :class="link.active ? 'bg-sidebar-accent font-medium' : 'text-muted-foreground'"
+          class="relative flex h-11 items-center gap-3 rounded-lg px-3 text-[15px] outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring md:max-lg:h-12 md:max-lg:justify-center"
+          :class="
+            link.active ? 'bg-sidebar-accent font-semibold' : 'text-sidebar-foreground/75 hover:text-sidebar-foreground'
+          "
+          :title="link.label"
           :aria-current="link.active ? 'page' : undefined"
         >
-          <component :is="link.icon" class="size-4" />
-          {{ link.label }}
+          <component :is="link.icon" class="size-5" />
+          <span class="md:max-lg:sr-only">{{ link.label }}</span>
           <span
             v-if="link.count"
-            class="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground tabular-nums"
+            class="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-semibold text-primary-foreground tabular-nums md:max-lg:absolute md:max-lg:top-1 md:max-lg:right-1"
             >{{ link.count }}</span
           >
         </RouterLink>
       </nav>
-      <div class="-mx-3 mt-auto min-w-0 border-t border-sidebar-border px-3 pt-3">
+      <div class="mt-auto min-w-0">
         <UserMenu :user="session.user" />
       </div>
     </aside>
 
     <main
       ref="main"
-      class="mx-auto max-w-5xl px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8"
+      class="mx-auto pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8"
+      :class="route.path.startsWith('/games/') ? 'max-w-7xl' : 'max-w-6xl px-4'"
     >
       <RouterView :key="page" />
     </main>
 
     <nav
-      class="fixed inset-x-0 bottom-0 z-40 flex border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      class="fixed inset-x-0 bottom-0 z-40 flex bg-sidebar pb-[env(safe-area-inset-bottom)] text-sidebar-foreground md:hidden"
     >
       <RouterLink
         v-for="link in links"
         :key="link.to"
         :to="link.to"
-        class="flex min-w-0 flex-auto flex-col items-center gap-1 px-1 py-2.5 text-[11px]"
-        :class="link.active ? 'font-medium' : 'text-muted-foreground'"
+        class="flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        :class="link.active ? 'font-semibold' : 'text-sidebar-foreground/75'"
         :aria-current="link.active ? 'page' : undefined"
       >
-        <span class="relative"
-          ><component :is="link.icon" class="size-5" /><span
+        <span class="relative rounded-md px-4 py-1" :class="link.active && 'bg-sidebar-accent'"
+          ><component :is="link.icon" class="size-5.5" /><span
             v-if="link.count"
-            class="absolute -top-1.5 left-3.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-medium text-primary-foreground tabular-nums"
+            class="absolute -top-0.5 right-0.5 min-w-4.5 rounded-full bg-primary px-1 text-center text-xs leading-4.5 font-semibold text-primary-foreground tabular-nums"
             >{{ link.count }}</span
           ></span
         >
@@ -170,5 +187,11 @@ watch(
     </nav>
   </div>
   <RouterView v-else />
-  <Toaster position="top-center" :theme="theme === 'dark' ? 'dark' : 'light'" />
+  <Toaster
+    position="top-center"
+    :theme="theme === 'dark' ? 'dark' : 'light'"
+    :toast-options="{
+      classes: { toast: 'text-sm!', actionButton: 'h-9! bg-primary! px-3! text-sm! text-primary-foreground!' },
+    }"
+  />
 </template>

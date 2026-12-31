@@ -13,7 +13,7 @@ const color = computed(() => (props.id ? colors[props.id % colors.length] : '#3c
 <template>
   <span
     aria-hidden="true"
-    class="inline-flex size-9 shrink-0 items-center justify-center rounded-md font-semibold text-white uppercase select-none"
+    class="inline-flex shrink-0 items-center justify-center rounded-md font-semibold text-white uppercase select-none [:where(&)]:size-9"
     :style="{ backgroundColor: color }"
     ><Cpu v-if="!id" class="size-[55%]" /><template v-else>{{ name.slice(0, 1) }}</template></span
   >

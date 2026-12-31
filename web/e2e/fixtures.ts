@@ -52,7 +52,7 @@ export async function register(page: Page, username: string, path = '/register')
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Create account' }).click()
-  await expect(page.getByRole('heading', { name: 'No game is running' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Who do you want to play?' })).toBeVisible()
 }
 
 /** Opens a second person's browser. */
