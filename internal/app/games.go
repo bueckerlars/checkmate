@@ -95,15 +95,16 @@ func strength(tx Tx, g domain.Game, c domain.Color) (rating, games int, err erro
 	return u.Rating, u.RatedGames, err
 }
 
-// PlayEngine starts a game against Stockfish and returns its ID.
-func (a *App) PlayEngine(ctx context.Context, actor Actor, elo int, s domain.Settings) (int64, error) {
+// PlayEngine starts a game against Stockfish and returns its ID. With the trainer, the analysis is there
+// during the game, so it cannot be rated.
+func (a *App) PlayEngine(ctx context.Context, actor Actor, elo int, trainer bool, s domain.Settings) (int64, error) {
 	if a.opponent == nil {
 		return 0, domain.ErrNoEngine
 	}
 	if err := s.Check(); err != nil {
 		return 0, err
 	}
-	if elo < domain.MinEngineElo || elo > domain.MaxEngineElo || s.Rated && elo < domain.MinRatedElo {
+	if elo < domain.MinEngineElo || elo > domain.MaxEngineElo || s.Rated && (trainer || elo < domain.MinRatedElo) {
 		return 0, domain.ErrInvalid
 	}
 	g, err := query(ctx, a, func(tx Tx) (domain.Game, error) {
@@ -111,7 +112,7 @@ func (a *App) PlayEngine(ctx context.Context, actor Actor, elo int, s domain.Set
 			return domain.Game{}, err
 		}
 		g := domain.NewGame(actor.UserID, 0, s, coin(), a.now())
-		g.EngineElo = elo
+		g.EngineElo, g.Trainer = elo, trainer
 		return a.addGame(tx, g)
 	})
 	if err != nil {

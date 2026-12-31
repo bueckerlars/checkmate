@@ -99,6 +99,8 @@ export interface Game {
   initial: number
   increment: number
   rated: boolean
+  /** Against Stockfish, with the analysis during the game. */
+  trainer: boolean
   /** Such as e2e4 or e7e8q. */
   moves: string[]
   /** Who offers a draw. */

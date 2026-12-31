@@ -63,22 +63,31 @@ export function useGame(id: number) {
     return { white: left('white'), black: left('black') }
   })
 
-  // The analysis of a finished game may still be under way.
+  // A finished game may still be waiting for its analysis. The trainer needs it after every move.
   const analysis = shallowRef<Analysis>()
   let wait: ReturnType<typeof setTimeout> | undefined
+  let request = 0
   async function loadAnalysis() {
+    clearTimeout(wait)
+    const current = ++request
+    let complete = false
     try {
-      analysis.value = await api<Analysis>('GET', `/games/${id}/analysis`)
+      const loaded = await api<Analysis>('GET', `/games/${id}/analysis`)
+      if (current !== request) return // there is a newer one
+      analysis.value = loaded
+      complete = loaded.evaluations.length >= loaded.total
     } catch (error) {
       console.error(error) // tries again below
     }
-    if (!stopped && (analysis.value?.evaluations.length ?? 0) < (analysis.value?.total ?? 1))
-      wait = setTimeout(loadAnalysis, 2000)
+    if (!stopped && current === request && !complete) wait = setTimeout(loadAnalysis, game.value?.result ? 2000 : 400)
   }
   watch(
-    () => game.value?.result,
-    (result) => {
-      if (result && result !== '*') void loadAnalysis()
+    () => [game.value?.result, game.value?.moves.length],
+    ([result]) => {
+      if (result === '*') {
+        request++
+        clearTimeout(wait)
+      } else if (result || game.value?.trainer) void loadAnalysis()
     },
   )
 

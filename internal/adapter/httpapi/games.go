@@ -66,13 +66,14 @@ func deleteChallenge(c *request) (any, error) {
 
 func playEngine(c *request) (any, error) {
 	in, err := decode[struct {
-		Elo int
+		Elo     int
+		Trainer bool
 		settingsJSON
 	}](c)
 	if err != nil {
 		return nil, err
 	}
-	return started(c.app.PlayEngine(c.r.Context(), c.actor, in.Elo, in.settings()))
+	return started(c.app.PlayEngine(c.r.Context(), c.actor, in.Elo, in.Trainer, in.settings()))
 }
 
 func rematch(c *request) (any, error) {

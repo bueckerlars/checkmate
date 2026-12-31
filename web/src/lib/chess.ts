@@ -87,6 +87,10 @@ export function controlText({ initial, increment }: Pick<Settings, 'initial' | '
   return initial ? `${initial / 60}+${increment}` : t('noLimit')
 }
 
+/** The time control and what the game counts for. */
+export const gameText = (game: Game) =>
+  `${controlText(game)}, ${t(game.trainer ? 'trainer' : game.rated ? 'rated' : 'unrated')}`
+
 /** How a game ended, in the words of whoever looks at it. */
 export function resultText(game: Game) {
   if (game.result === '*') return t('isAborted')

@@ -341,6 +341,45 @@ func TestEngineGame(t *testing.T) {
 	}
 }
 
+func TestTrainer(t *testing.T) {
+	s := newServer(t)
+	anna, _ := s.signup("anna")
+	anna.call(400, "POST", "/games", obj{"elo": 1500, "trainer": true, "rated": true})
+	id := anna.call(200, "POST", "/games", obj{"elo": 1500, "trainer": true, "color": "white"})["game"]
+	game := fmt.Sprintf("/games/%v", id)
+	evaluated := func(positions int) []any {
+		t.Helper()
+		for range 500 {
+			if e := anna.call(200, "GET", game+"/analysis", nil)["evaluations"].([]any); len(e) == positions {
+				return e
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatal("no analysis")
+		return nil
+	}
+	best := func(e any) any { return e.(obj)["best"] }
+
+	if e := evaluated(1); best(e[0]) != "" {
+		t.Errorf("tells what to play: %v", e)
+	}
+	anna.call(200, "POST", game+"/moves", obj{"move": "e2e4", "ply": 0})
+	if e := evaluated(3); best(e[0]) == "" || best(e[2]) != "" {
+		t.Errorf("got %v", e)
+	}
+	anna.call(200, "POST", game+"/resign", nil)
+	if e := evaluated(3); best(e[2]) == "" {
+		t.Errorf("hides the best move after the end: %v", e)
+	}
+	again := fmt.Sprintf("/games/%v", anna.call(200, "POST", game+"/rematch", nil)["game"])
+	if g := anna.call(200, "GET", again, nil); g["trainer"] != true {
+		t.Errorf("rematch without the trainer: %v", g)
+	}
+
+	normal := fmt.Sprintf("/games/%v", anna.call(200, "POST", "/games", obj{"elo": 1500})["game"])
+	anna.call(409, "GET", normal+"/analysis", nil)
+}
+
 func TestDeletedUserLosesRunningGames(t *testing.T) {
 	s, anna, bob, _, bobID := friends(t)
 	game := play(anna, bob, bobID, obj{"rated": true})

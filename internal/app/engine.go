@@ -82,7 +82,7 @@ func (a *App) wakeAnalysis() {
 }
 
 // watchAnalysis evaluates all positions one after the other, also those of running games. So little is
-// left to do when a game ends. Nobody gets to see it before, see Analysis.
+// left to do when a game ends. Only the trainer shows it before, see Analysis.
 func (a *App) watchAnalysis() {
 	for {
 		err := a.analyseNext(a.life)
@@ -134,14 +134,15 @@ func (a *App) analyseNext(ctx context.Context) error {
 	return a.run(ctx, func(tx Tx) error { return tx.AddEvaluation(g.ID, ply, e) })
 }
 
-// AnalysisView is what the engine says about a finished game. It can still be incomplete.
+// AnalysisView is what the engine says about a game. It can still be incomplete.
 type AnalysisView struct {
 	domain.Analysis
 	Evaluations []domain.Evaluation // from the starting position on
 	Total       int
 }
 
-// Analysis fails for running games, where it would help to cheat.
+// Analysis fails for running games, where it would help to cheat. The trainer judges the moves of a running
+// game, but does not tell what to play next.
 func (a *App) Analysis(ctx context.Context, actor Actor, id int64) (AnalysisView, error) {
 	if a.analyst == nil {
 		return AnalysisView{}, domain.ErrNoEngine
@@ -151,12 +152,15 @@ func (a *App) Analysis(ctx context.Context, actor Actor, id int64) (AnalysisView
 		if err != nil {
 			return
 		}
-		if g.Running() {
+		if g.Running() && !g.Trainer {
 			return v, domain.ErrGameRunning
 		}
 		v.Total = len(g.Moves) + 1
 		if v.Evaluations, err = tx.Evaluations(id); err == nil {
 			v.Analysis = domain.Analyse(v.Evaluations)
+			if g.Running() && len(v.Evaluations) == v.Total {
+				v.Evaluations[len(g.Moves)].Best = ""
+			}
 		}
 		return
 	})

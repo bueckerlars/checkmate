@@ -82,6 +82,7 @@ type Game struct {
 	EngineElo int // 0 between two people
 	Control   Control
 	Rated     bool
+	Trainer   bool     // against the engine, with the analysis during the game
 	Moves     []string // as in e2e4 or e7e8q
 	WhiteMS   int64    // what was left on the clocks when the turn began
 	BlackMS   int64

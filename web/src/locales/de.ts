@@ -298,6 +298,16 @@ export const de: Messages = {
   send: 'Senden',
   atMove: (move: string) => `Bei ${move}`,
   atStart: 'Am Anfang',
+  // trainer
+  mode: 'Modus',
+  normal: 'Normal',
+  trainer: 'Trainer-Modus',
+  trainerText:
+    'Jeder Zug wird sofort bewertet, und ein Balken zeigt, wer besser steht. Die Partie wird nicht gewertet.',
+  trainerStart: 'Hier werden deine Züge bewertet.',
+  judging: 'Wird bewertet …',
+  bestMove: 'Bester Zug',
+  goodMove: 'Guter Zug',
   // analysis
   analysis: 'Analyse',
   analysing: (done: number, total: number) => `Analyse läuft: ${done} von ${total} Stellungen`,

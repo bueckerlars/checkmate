@@ -34,7 +34,8 @@ Play in minutes or over days, then look at the game together with Stockfish.
 **Stockfish**
 
 - **Play against it** at any strength from 400 to 3190 Elo
-- **Analysis without waiting**: the server analyses each game while it is still running and shows nothing until it is over
+- **Trainer mode**: every move is judged at once and a bar shows who is better. These games are not rated.
+- **Analysis without waiting**: the server analyses each game while it is still running and, outside trainer mode, shows nothing until it is over
 - Evaluation bar and graph, the best move as an arrow, inaccuracies, mistakes and blunders, and an accuracy for each side
 - One Elo rating for games against people and against Stockfish, with a graph over time
 

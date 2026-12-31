@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input'
 import { api, saveFile } from '@/lib/api'
 import { useBusy } from '@/lib/busy'
 import {
-  controlText,
+  gameText,
   evaluationText,
   isPromotion,
   myTurn,
@@ -32,6 +32,7 @@ import AnalysisPanel from './AnalysisPanel.vue'
 import GameChat from './GameChat.vue'
 import MoveList from './MoveList.vue'
 import PlayerBar from './PlayerBar.vue'
+import TrainerPanel from './TrainerPanel.vue'
 import { useGame } from './useGame'
 
 const id = Number(useRoute().params.id)
@@ -124,9 +125,15 @@ watch(
 const drawing = ref(false)
 
 const showBest = useLocalStorage('show-best', true)
-const evaluation = computed(() => analysis.value?.evaluations[ply.value])
+/** The trainer is watching. */
+const training = computed(() => !!game.value?.trainer && !game.value.result)
+const evaluation = computed(() => {
+  const known = analysis.value?.evaluations
+  // While the engine looks at a new move, the bar stays where it was.
+  return known?.[ply.value] ?? (training.value ? (known?.at(-1) ?? { cp: 0, mate: 0, best: '' }) : undefined)
+})
 const hints = computed<DrawShape[]>(() => {
-  const best = evaluation.value?.best
+  const best = analysis.value?.evaluations[ply.value]?.best
   return showBest.value && best ? [{ orig: best.slice(0, 2) as Key, dest: best.slice(2, 4) as Key, brush: 'blue' }] : []
 })
 
@@ -237,7 +244,7 @@ const say = (text: string) => act('POST', '/messages', { text, ply: ply.value })
     <div class="grid content-start gap-4">
       <div>
         <p class="text-lg font-semibold" role="status">{{ status(game) }}</p>
-        <p class="text-sm text-muted-foreground">{{ controlText(game) }}, {{ t(game.rated ? 'rated' : 'unrated') }}</p>
+        <p class="text-sm text-muted-foreground">{{ gameText(game) }}</p>
       </div>
 
       <div v-if="me && !game.result && offered" class="rounded-lg border bg-card p-3 text-sm">
@@ -306,6 +313,7 @@ const say = (text: string) => act('POST', '/messages', { text, ply: ply.value })
       </div>
       <p v-if="drawing" class="text-sm text-muted-foreground">{{ t('drawHint') }}</p>
 
+      <TrainerPanel v-if="training && me" :side="me" :analysis="analysis" :positions="positions" :ply="ply" />
       <MoveList v-model:ply="ply" :positions="positions" :marks="analysis?.marks" />
       <form v-if="movable && myTurn(game)" class="grid gap-1.5" @submit.prevent="playTyped">
         <div class="flex gap-2">
@@ -323,7 +331,7 @@ const say = (text: string) => act('POST', '/messages', { text, ply: ply.value })
         <p v-if="typedWrong" class="text-sm text-destructive" role="alert">{{ errorText('illegal_move') }}</p>
       </form>
       <AnalysisPanel
-        v-if="analysis"
+        v-if="analysis && game.result && game.result !== '*'"
         v-model:ply="ply"
         v-model:show-best="showBest"
         :game="game"

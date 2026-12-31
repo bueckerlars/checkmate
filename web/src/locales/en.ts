@@ -294,6 +294,15 @@ export const en = {
   send: 'Send',
   atMove: (move: string) => `At ${move}`,
   atStart: 'At the start',
+  // trainer
+  mode: 'Mode',
+  normal: 'Normal',
+  trainer: 'Trainer mode',
+  trainerText: 'Every move is judged at once, and a bar shows who is better. The game is not rated.',
+  trainerStart: 'Your moves are judged here.',
+  judging: 'Judging…',
+  bestMove: 'Best move',
+  goodMove: 'Good move',
   // analysis
   analysis: 'Analysis',
   analysing: (done: number, total: number) => `Analysing: ${done} of ${total} positions`,

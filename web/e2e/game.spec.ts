@@ -81,6 +81,29 @@ test('plays against Stockfish', async ({ page }) => {
   expect((await download).suggestedFilename()).toBe('checkmate-1.pgn')
 })
 
+test('the trainer judges every move during the game', async ({ page }) => {
+  await register(page, 'anna')
+  await page.getByRole('button', { name: 'New game' }).first().click()
+  await page.getByText('Trainer mode', { exact: true }).click()
+  await expect(page.getByRole('switch', { name: 'Rated' })).toBeDisabled()
+  await page.getByText('No limit', { exact: true }).click()
+  await page.getByText('White', { exact: true }).click()
+  await page.getByRole('button', { name: 'Start game' }).click()
+
+  const trainer = page.getByRole('region', { name: 'Trainer mode' })
+  await expect(trainer).toContainText('Your moves are judged here.')
+  await expect(page.getByRole('img', { name: /^Evaluation: / })).toBeVisible()
+  await move(page, 'g2g4', 'white')
+  await expect(trainer).toContainText(/1\. g4.*(Inaccuracy|Mistake|Blunder).* was best/)
+  await expect(page.getByRole('region', { name: 'Moves' }).getByRole('listitem').getByRole('button')).toHaveCount(2)
+  await expect(page.locator('main .cg-shapes g[cgHash]')).toHaveCount(0) // no tip for the next move
+
+  await page.getByRole('button', { name: 'Resign' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Resign' }).click()
+  await expect(page.getByRole('rowheader', { name: 'Accuracy' })).toBeVisible()
+  await expect(trainer).toHaveCount(0)
+})
+
 test('premove, promotion and draw offer', async ({ page, browser, baseURL, contextOptions }) => {
   const { other, otherId } = await friends(page, browser, baseURL, contextOptions)
   const game = await startGame(page, other, otherId)
