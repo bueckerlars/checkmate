@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router'
 import PlayerAvatar from '@/components/PlayerAvatar.vue'
 import { t } from '@/lib/i18n'
 import { session } from '@/lib/session'
-import ChessPiece from './ChessPiece.vue'
+import ChessPiece from '@/components/ChessPiece.vue'
 import { friendName, friends, lastSetup, setupText, useNewGame } from './newGame'
 
 /** `calm` if nothing on the page is more urgent than a new game. */

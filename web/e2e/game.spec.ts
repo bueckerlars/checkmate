@@ -56,6 +56,9 @@ test('two friends play a game from the challenge to the analysis', async ({
   await move(other, 'd8h4', 'black')
   await expect(other.getByText('You won by checkmate')).toBeVisible()
   await expect(page.getByText('You lost by checkmate')).toBeVisible()
+  await expect(page.locator('main [data-mark=mate]')).toHaveCount(1)
+  await expect(page.locator('main [data-mark=won]')).toHaveCount(1)
+  await expect(page.locator('main [data-mark=check]')).toHaveCount(0)
   await expect(page.getByText('(-20)')).toBeVisible()
 
   // The announcement covers the board only until it has been read.
@@ -310,6 +313,48 @@ test('arrows stay in a game without a limit', async ({ page, browser, baseURL, c
   await expect(arrows).toHaveCount(2)
   await page.getByRole('button', { name: 'Remove arrows' }).click()
   await expect(arrows).toHaveCount(0)
+})
+
+test('a check marks the king and shows where it comes from', async ({ page }) => {
+  await register(page, 'anna')
+  const { game } = await api(page, 'POST', '/games', { elo: 1400, color: 'white', initial: 0, increment: 0 })
+  // A stand-in for the engine, which would not walk into a check on request.
+  await page.route(`**/api/games/${game}`, async (route) => {
+    const response = await route.fetch()
+    const moves = ['e2e4', 'd7d5', 'f1b5']
+    await route.fulfill({ response, json: { ...(await response.json()), moves } })
+  })
+  await page.goto(`/games/${game}`)
+  await expect(page.locator('main [data-mark=check]')).toHaveCount(1)
+  await expect(page.locator('main .check-line')).toHaveAttribute('d', 'M50 50l300 -300')
+  await page.getByRole('button', { name: 'Turn the board' }).click()
+  await expect(page.locator('main .check-line')).toHaveAttribute('d', 'M50 50l-300 300')
+})
+
+test('everybody picks a board and pieces', async ({ page }) => {
+  await register(page, 'anna')
+  await page.goto('/settings/appearance')
+  await expect(page.getByRole('radio', { name: 'Blue' })).toBeChecked()
+  await page.getByText('Walnut', { exact: true }).click()
+  await page.getByText('Celtic', { exact: true }).click()
+  const { game } = await api(page, 'POST', '/games', { elo: 1400, color: 'white', initial: 0, increment: 0 })
+  await page.goto(`/games/${game}`)
+  await expect(page.locator('main cg-board')).toHaveCSS('background-color', 'rgb(195, 156, 116)')
+  await expect(page.locator('html')).toHaveAttribute('data-pieces', 'celtic')
+
+  // The labels stand out from their squares, whichever way the board is turned.
+  const dark = 'rgb(102, 67, 45)'
+  const light = 'rgb(195, 156, 116)'
+  const label = (text: string) => page.locator('main coord').getByText(text, { exact: true })
+  await expect(label('a')).toHaveCSS('color', light)
+  await expect(label('1')).toHaveCSS('color', light)
+  await expect(label('b')).toHaveCSS('color', dark)
+  await expect(label('8')).toHaveCSS('color', dark)
+  await page.getByRole('button', { name: 'Turn the board' }).click()
+  await expect(label('h')).toHaveCSS('color', light)
+  await expect(label('8')).toHaveCSS('color', light)
+  await expect(label('a')).toHaveCSS('color', dark)
+  await expect(page.locator('main cg-board piece.king.white')).toHaveCSS('background-image', /^url/)
 })
 
 test('the whole board fits into the window', async ({ page }) => {

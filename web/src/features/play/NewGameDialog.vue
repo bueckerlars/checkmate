@@ -12,8 +12,8 @@ import { Switch } from '@/components/ui/switch'
 import { t } from '@/lib/i18n'
 import { session } from '@/lib/session'
 import type { Color } from '@/lib/types'
-import ChessPiece from './ChessPiece.vue'
-import ChoiceCell from './ChoiceCell.vue'
+import ChessPiece from '@/components/ChessPiece.vue'
+import ChoiceCell from '@/components/ChoiceCell.vue'
 import { friendName, friends, lastSetup, type Setup, useNewGame } from './newGame'
 
 /** The friend to challenge, or the kind of opponent, if the dialog was opened for one. */

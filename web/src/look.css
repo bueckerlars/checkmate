@@ -1,0 +1,149 @@
+/* The look of the board and its pieces. Every value is inherited, so a part of a page can show another look. */
+:root,
+[data-pieces='merida'] {
+  --wK: url('./assets/pieces/merida/wK.svg');
+  --wQ: url('./assets/pieces/merida/wQ.svg');
+  --wR: url('./assets/pieces/merida/wR.svg');
+  --wB: url('./assets/pieces/merida/wB.svg');
+  --wN: url('./assets/pieces/merida/wN.svg');
+  --wP: url('./assets/pieces/merida/wP.svg');
+  --bK: url('./assets/pieces/merida/bK.svg');
+  --bQ: url('./assets/pieces/merida/bQ.svg');
+  --bR: url('./assets/pieces/merida/bR.svg');
+  --bB: url('./assets/pieces/merida/bB.svg');
+  --bN: url('./assets/pieces/merida/bN.svg');
+  --bP: url('./assets/pieces/merida/bP.svg');
+}
+[data-pieces='cburnett'] {
+  --wK: url('./assets/pieces/cburnett/wK.svg');
+  --wQ: url('./assets/pieces/cburnett/wQ.svg');
+  --wR: url('./assets/pieces/cburnett/wR.svg');
+  --wB: url('./assets/pieces/cburnett/wB.svg');
+  --wN: url('./assets/pieces/cburnett/wN.svg');
+  --wP: url('./assets/pieces/cburnett/wP.svg');
+  --bK: url('./assets/pieces/cburnett/bK.svg');
+  --bQ: url('./assets/pieces/cburnett/bQ.svg');
+  --bR: url('./assets/pieces/cburnett/bR.svg');
+  --bB: url('./assets/pieces/cburnett/bB.svg');
+  --bN: url('./assets/pieces/cburnett/bN.svg');
+  --bP: url('./assets/pieces/cburnett/bP.svg');
+}
+[data-pieces='chessnut'] {
+  --wK: url('./assets/pieces/chessnut/wK.svg');
+  --wQ: url('./assets/pieces/chessnut/wQ.svg');
+  --wR: url('./assets/pieces/chessnut/wR.svg');
+  --wB: url('./assets/pieces/chessnut/wB.svg');
+  --wN: url('./assets/pieces/chessnut/wN.svg');
+  --wP: url('./assets/pieces/chessnut/wP.svg');
+  --bK: url('./assets/pieces/chessnut/bK.svg');
+  --bQ: url('./assets/pieces/chessnut/bQ.svg');
+  --bR: url('./assets/pieces/chessnut/bR.svg');
+  --bB: url('./assets/pieces/chessnut/bB.svg');
+  --bN: url('./assets/pieces/chessnut/bN.svg');
+  --bP: url('./assets/pieces/chessnut/bP.svg');
+}
+[data-pieces='mpchess'] {
+  --wK: url('./assets/pieces/mpchess/wK.svg');
+  --wQ: url('./assets/pieces/mpchess/wQ.svg');
+  --wR: url('./assets/pieces/mpchess/wR.svg');
+  --wB: url('./assets/pieces/mpchess/wB.svg');
+  --wN: url('./assets/pieces/mpchess/wN.svg');
+  --wP: url('./assets/pieces/mpchess/wP.svg');
+  --bK: url('./assets/pieces/mpchess/bK.svg');
+  --bQ: url('./assets/pieces/mpchess/bQ.svg');
+  --bR: url('./assets/pieces/mpchess/bR.svg');
+  --bB: url('./assets/pieces/mpchess/bB.svg');
+  --bN: url('./assets/pieces/mpchess/bN.svg');
+  --bP: url('./assets/pieces/mpchess/bP.svg');
+}
+[data-pieces='celtic'] {
+  --wK: url('./assets/pieces/celtic/wK.svg');
+  --wQ: url('./assets/pieces/celtic/wQ.svg');
+  --wR: url('./assets/pieces/celtic/wR.svg');
+  --wB: url('./assets/pieces/celtic/wB.svg');
+  --wN: url('./assets/pieces/celtic/wN.svg');
+  --wP: url('./assets/pieces/celtic/wP.svg');
+  --bK: url('./assets/pieces/celtic/bK.svg');
+  --bQ: url('./assets/pieces/celtic/bQ.svg');
+  --bR: url('./assets/pieces/celtic/bR.svg');
+  --bB: url('./assets/pieces/celtic/bB.svg');
+  --bN: url('./assets/pieces/celtic/bN.svg');
+  --bP: url('./assets/pieces/celtic/bP.svg');
+}
+.cg-wrap piece.king.white {
+  background-image: var(--wK);
+}
+.cg-wrap piece.queen.white {
+  background-image: var(--wQ);
+}
+.cg-wrap piece.rook.white {
+  background-image: var(--wR);
+}
+.cg-wrap piece.bishop.white {
+  background-image: var(--wB);
+}
+.cg-wrap piece.knight.white {
+  background-image: var(--wN);
+}
+.cg-wrap piece.pawn.white {
+  background-image: var(--wP);
+}
+.cg-wrap piece.king.black {
+  background-image: var(--bK);
+}
+.cg-wrap piece.queen.black {
+  background-image: var(--bQ);
+}
+.cg-wrap piece.rook.black {
+  background-image: var(--bR);
+}
+.cg-wrap piece.bishop.black {
+  background-image: var(--bB);
+}
+.cg-wrap piece.knight.black {
+  background-image: var(--bN);
+}
+.cg-wrap piece.pawn.black {
+  background-image: var(--bP);
+}
+:root,
+[data-board='blue'] {
+  --board-light: #e8eef2;
+  --board-dark: #5c8aaa;
+  --board-grain: none;
+}
+[data-board='green'] {
+  --board-light: #ecefd8;
+  --board-dark: #6e9660;
+  --board-grain: none;
+}
+[data-board='brown'] {
+  --board-light: #efdcba;
+  --board-dark: #b0835c;
+  --board-grain: none;
+}
+[data-board='gray'] {
+  --board-light: #dcdddd;
+  --board-dark: #8b9094;
+  --board-grain: none;
+}
+[data-board='lilac'] {
+  --board-light: #ebe4ee;
+  --board-dark: #8a739f;
+  --board-grain: none;
+}
+[data-board='night'] {
+  --board-light: #a9b8c6;
+  --board-dark: #46596d;
+  --board-grain: none;
+}
+[data-board='wood'] {
+  --board-light: #dcb888;
+  --board-dark: #94603a;
+  --board-grain: url('./assets/grain.webp');
+}
+[data-board='walnut'] {
+  --board-light: #c39c74;
+  --board-dark: #66432d;
+  --board-grain: url('./assets/grain.webp');
+}

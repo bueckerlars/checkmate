@@ -48,7 +48,7 @@ import type { Color, Game, Hint } from '@/lib/types'
 import AnalysisPanel from './AnalysisPanel.vue'
 import GameChat from './GameChat.vue'
 import GameResult from './GameResult.vue'
-import { markShape } from './marks'
+import { checkShapes, markShape } from './marks'
 import MoveList from './MoveList.vue'
 import MoveNav from './MoveNav.vue'
 import PlayerBar from './PlayerBar.vue'
@@ -225,6 +225,8 @@ const hints = computed<DrawShape[]>(() => {
   return [{ orig: best.slice(0, 2) as Key, dest: best.slice(2, 4) as Key, brush: 'blue' }, ...badge.value]
 })
 
+const checks = computed(() => (game.value ? checkShapes(position.value, orientation.value) : []))
+
 const me = computed(() => game.value?.me || undefined)
 const bar = (side: Color) => ({
   game: game.value!,
@@ -335,7 +337,7 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
             :position="position"
             :orientation="orientation"
             :movable="movable"
-            :hints="hints"
+            :hints="[...checks, ...hints]"
             :drawing="drawing"
             :keep="keeps"
             class="md:[&_cg-board]:rounded-md"
@@ -365,7 +367,7 @@ const chatLabel = computed(() => (unread.value ? `${t('chat')}, ${t('unread', un
             </div>
             <div
               v-if="ended && ply === last"
-              class="absolute inset-0 z-20 flex animate-in items-center justify-center bg-black/30 p-4 delay-500 duration-200 fill-mode-backwards fade-in motion-reduce:animate-none md:rounded-md"
+              class="absolute inset-0 z-20 flex animate-in items-center justify-center bg-black/30 p-4 delay-1200 duration-200 fill-mode-backwards fade-in motion-reduce:animate-none md:rounded-md"
               @click.self="ended = false"
             >
               <section :aria-label="t('result')" class="w-full max-w-80 rounded-lg bg-popover p-5 shadow-lg">
