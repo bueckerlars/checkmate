@@ -6,7 +6,7 @@ import type { Mark } from '@/lib/types'
 import MarkIcon from './MarkIcon.vue'
 import { isNotable } from './marks'
 
-const props = defineProps<{ positions: Position[]; marks?: Mark[] }>()
+const props = defineProps<{ positions: Position[]; marks?: (Mark | undefined)[] }>()
 /** Moves on the board. */
 const ply = defineModel<number>('ply', { required: true })
 

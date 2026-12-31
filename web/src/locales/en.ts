@@ -398,10 +398,8 @@ export const en = {
   showBest: 'Show best move',
   // review
   gameReview: 'Game review',
-  review_start: 'The review stops at the best moves and the worst mistakes.',
-  review_end: 'That was the game.',
+  review_none: 'No big mistakes and no outstanding moves.',
   resume: 'Continue',
-  pause: 'Pause',
   finish: 'Done',
   showBetter: 'Show the best move',
   playIt: 'Play it',
