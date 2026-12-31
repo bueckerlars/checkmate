@@ -105,7 +105,7 @@ test('premove, promotion and draw offer', async ({ page, browser, baseURL, conte
 
 test('arrows stay in a game without a limit', async ({ page, browser, baseURL, contextOptions }) => {
   const { other, otherId } = await friends(page, browser, baseURL, contextOptions)
-  await startGame(page, other, otherId)
+  const game = await startGame(page, other, otherId)
   const arrows = page.locator('main .cg-shapes g[cgHash]')
 
   await page.getByRole('button', { name: 'Plan with arrows' }).click()
@@ -119,6 +119,10 @@ test('arrows stay in a game without a limit', async ({ page, browser, baseURL, c
   await expect(other.locator('main .cg-shapes g[cgHash]')).toHaveCount(0)
 
   await page.reload()
+  await expect(arrows).toHaveCount(2)
+  await api(page, 'POST', `/games/${game}/moves`, { move: 'e2e4', ply: 0 })
+  await api(other, 'POST', `/games/${game}/moves`, { move: 'e7e5', ply: 1 })
+  await expectLast(page, 'e5')
   await expect(arrows).toHaveCount(2)
   await page.getByRole('button', { name: 'Remove arrows' }).click()
   await expect(arrows).toHaveCount(0)

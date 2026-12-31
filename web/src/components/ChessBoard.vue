@@ -93,8 +93,12 @@ function bendKnightArrows() {
 useMutationObserver(element, bendKnightArrows, { childList: true, subtree: true })
 useResizeObserver(element, () => board.value?.redrawAll())
 
+/** Chessground wipes the drawings with every position, so they are always sent along. */
+const show = () => board.value?.set({ ...config.value, drawable: { shapes: [...shapes.value] } })
+
 watch(config, (now, before) => {
-  board.value?.set(now)
+  if (now.fen !== before.fen && !props.keep && shapes.value.length) shapes.value = []
+  show()
   if (now.fen !== before.fen && props.movable === now.turnColor) board.value?.playPremove()
 })
 watch(
@@ -106,7 +110,7 @@ watch(shapes, (now) => {
 })
 
 /** Shows the pieces as they were, after a move that was not made. */
-defineExpose({ reset: () => board.value?.set({ ...config.value, premovable: { enabled: true } }) })
+defineExpose({ reset: show })
 
 // Fingers have no right button, so a layer above the board takes the taps while drawing.
 let drawnFrom: Key | undefined
