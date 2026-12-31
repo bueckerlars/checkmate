@@ -65,6 +65,7 @@ test('two friends play a game from the challenge to the analysis', async ({
   const announcement = page.getByRole('region', { name: 'Result' })
   await expect(announcement).toContainText('1180')
   await expect(announcement.getByRole('button', { name: 'Rematch' })).toBeVisible()
+  await expect(announcement.getByRole('link', { name: 'Main menu' })).toBeVisible()
   await announcement.getByRole('button', { name: 'Game review' }).click()
   await expect(announcement).toHaveCount(0)
   await page.reload()
@@ -143,9 +144,15 @@ test('the review explains good moves and mistakes', async ({ page, browser, base
   await expect(review).toContainText(/4… \S+ 5\. \S+ \S+/)
   await review.getByRole('button', { name: 'Got it' }).click()
   await expect(review).toContainText('4… Qxh2') // the real game again, and nothing more to see
-  await expect(review.getByRole('button', { name: 'Done' })).toBeVisible({ timeout: 30_000 })
-  await review.getByRole('button', { name: 'Close' }).click()
+  await expect(review.getByRole('button', { name: 'Rematch' })).toBeVisible({ timeout: 30_000 })
+  await review.getByRole('button', { name: 'Back to the game' }).click()
   await expect(review).toHaveCount(0)
+  await other.getByRole('button', { name: 'Game review' }).click()
+  await expect(review).toBeVisible()
+  await other.keyboard.press('Escape')
+  await expect(review).toHaveCount(0)
+  await mine.getByRole('link', { name: 'Main menu' }).click()
+  await expect(page).toHaveURL('/')
 })
 
 test('plays against Stockfish', async ({ page }) => {
