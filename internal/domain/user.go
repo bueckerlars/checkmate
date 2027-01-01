@@ -19,7 +19,8 @@ type User struct {
 	Muted        []string // kinds of notifications they do not want
 	NtfyTopic    string   // secret, empty while ntfy is off
 	NtfyLocale   string
-	TokenVersion int // rises to end all sessions, for example with a new password
+	Onboarding   string // next step of the introduction, empty once it is done
+	TokenVersion int    // rises to end all sessions, for example with a new password
 }
 
 // SetPassword replaces the password and ends all sessions.
@@ -113,6 +114,21 @@ const (
 	NoteFriend    = "friend"
 	NoteTest      = "test" // cannot be muted
 )
+
+// The steps of the introduction for new users, in order.
+const (
+	OnboardingFeatures      = "features"
+	OnboardingNotifications = "notifications"
+	OnboardingStyle         = "style"
+)
+
+// CheckOnboarding accepts a step, or nothing for the end.
+func CheckOnboarding(step string) error {
+	if !slices.Contains([]string{OnboardingFeatures, OnboardingNotifications, OnboardingStyle, ""}, step) {
+		return ErrInvalid
+	}
+	return nil
+}
 
 func CheckMuted(kinds []string) error {
 	all := []string{NoteChallenge, NoteAccepted, NoteTurn, NoteDraw, NoteEnd, NoteChat, NoteFriend}

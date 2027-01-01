@@ -2,6 +2,7 @@ import { watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import AuthPage from './features/account/AuthPage.vue'
 import SettingsPage from './features/account/SettingsPage.vue'
+import WelcomePage from './features/account/WelcomePage.vue'
 import FriendsPage from './features/play/FriendsPage.vue'
 import GamePage from './features/play/GamePage.vue'
 import ImportPage from './features/play/ImportPage.vue'
@@ -11,11 +12,23 @@ import ProfilePage from './features/play/ProfilePage.vue'
 import { locale, t } from './lib/i18n'
 import { localPath } from './lib/next'
 import { session } from './lib/session'
+import { onboardingSteps } from './lib/types'
 
 declare module 'vue-router' {
   interface RouteMeta {
     title?:
-      'play' | 'newGame' | 'importPgn' | 'friends' | 'games' | 'settings' | 'loginTitle' | 'register' | 'resetTitle'
+      | 'play'
+      | 'newGame'
+      | 'importPgn'
+      | 'friends'
+      | 'games'
+      | 'settings'
+      | 'loginTitle'
+      | 'register'
+      | 'resetTitle'
+      | 'welcome'
+    /** Without the navigation of the app. */
+    bare?: boolean
   }
 }
 
@@ -31,6 +44,7 @@ export const router = createRouter({
     { path: '/friends', component: FriendsPage, meta: { title: 'friends' } },
     { path: '/users/:id(\\d+)', component: ProfilePage },
     { path: '/settings/:section?', component: SettingsPage, meta: { title: 'settings' } },
+    { path: '/welcome/:step?', component: WelcomePage, meta: { title: 'welcome', bare: true } },
     { path: '/login', component: AuthPage, meta: { title: 'loginTitle', public: true } },
     { path: '/register', component: AuthPage, meta: { title: 'register', public: true } },
     { path: '/reset', component: AuthPage, meta: { title: 'resetTitle', public: true } },
@@ -44,6 +58,13 @@ router.beforeEach((to) => {
   if (session.registration === 'setup' && to.path !== '/register') return { path: '/register', query }
   if (!user && !to.meta.public) return { path: '/login', query }
   if (user && ['/login', '/register'].includes(to.path)) return localPath(to.query.next)
+  if (user && to.meta.title === 'welcome') {
+    if (!user.onboarding) return localPath(to.query.next)
+    // Going back is fine, skipping ahead would leave steps open.
+    const step = onboardingSteps.findIndex((s) => s === to.params.step)
+    if (step < 0 || step > onboardingSteps.indexOf(user.onboarding))
+      return { path: `/welcome/${user.onboarding}`, query: to.query, replace: true }
+  }
 })
 
 function setTitle() {

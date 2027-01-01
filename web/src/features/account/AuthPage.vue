@@ -49,7 +49,14 @@ const [passkeyBusy, passkeyLogin] = useBusy(async () => {
   session.user = user
   await enter()
 })
-const enter = () => router.replace(mode.value === 'reset' ? '/' : localPath(route.query.next))
+const enter = () =>
+  router.replace(
+    mode.value === 'register'
+      ? { path: '/welcome', query: route.query }
+      : mode.value === 'reset'
+        ? '/'
+        : localPath(route.query.next),
+  )
 
 // Morphy's most famous game, two moves before the end.
 const opera =

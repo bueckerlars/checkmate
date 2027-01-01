@@ -8,7 +8,7 @@ import (
 	"checkmate/internal/domain"
 )
 
-const selectUser = `SELECT u.id, u.username, u.password_hash, u.role, u.blocked, u.deleted, coalesce(i.username, ''), u.rating, u.rated_games, u.muted, u.ntfy_topic, u.ntfy_locale, u.token_version
+const selectUser = `SELECT u.id, u.username, u.password_hash, u.role, u.blocked, u.deleted, coalesce(i.username, ''), u.rating, u.rated_games, u.muted, u.ntfy_topic, u.ntfy_locale, u.onboarding, u.token_version
 	FROM users u LEFT JOIN users i ON i.id = u.invited_by AND NOT i.deleted `
 
 // words stores a list of simple words in one column.
@@ -24,7 +24,7 @@ func (w *words) Scan(value any) error {
 }
 
 func userFields(u *domain.User) []any {
-	return []any{&u.ID, &u.Username, &u.PasswordHash, &u.Role, &u.Blocked, &u.Deleted, &u.InvitedBy, &u.Rating, &u.RatedGames, (*words)(&u.Muted), &u.NtfyTopic, &u.NtfyLocale, &u.TokenVersion}
+	return []any{&u.ID, &u.Username, &u.PasswordHash, &u.Role, &u.Blocked, &u.Deleted, &u.InvitedBy, &u.Rating, &u.RatedGames, (*words)(&u.Muted), &u.NtfyTopic, &u.NtfyLocale, &u.Onboarding, &u.TokenVersion}
 }
 
 func (t tx) User(id int64) (domain.User, error) {
@@ -40,13 +40,13 @@ func (t tx) AllUsers() ([]domain.User, error) {
 }
 
 func (t tx) AddUser(u domain.User, inviterID int64) (int64, error) {
-	return t.insert(`INSERT INTO users (username, password_hash, role, invited_by, rating, token_version) VALUES (?, ?, ?, nullif(?, 0), ?, ?)`,
-		u.Username, u.PasswordHash, string(u.Role), inviterID, u.Rating, u.TokenVersion)
+	return t.insert(`INSERT INTO users (username, password_hash, role, invited_by, rating, onboarding, token_version) VALUES (?, ?, ?, nullif(?, 0), ?, ?, ?)`,
+		u.Username, u.PasswordHash, string(u.Role), inviterID, u.Rating, u.Onboarding, u.TokenVersion)
 }
 
 func (t tx) UpdateUser(u domain.User) error {
-	return t.exec(`UPDATE users SET password_hash = ?, role = ?, blocked = ?, rating = ?, rated_games = ?, muted = ?, ntfy_topic = ?, ntfy_locale = ?, token_version = ? WHERE id = ?`,
-		u.PasswordHash, string(u.Role), u.Blocked, u.Rating, u.RatedGames, strings.Join(u.Muted, ","), u.NtfyTopic, u.NtfyLocale, u.TokenVersion, u.ID)
+	return t.exec(`UPDATE users SET password_hash = ?, role = ?, blocked = ?, rating = ?, rated_games = ?, muted = ?, ntfy_topic = ?, ntfy_locale = ?, onboarding = ?, token_version = ? WHERE id = ?`,
+		u.PasswordHash, string(u.Role), u.Blocked, u.Rating, u.RatedGames, strings.Join(u.Muted, ","), u.NtfyTopic, u.NtfyLocale, u.Onboarding, u.TokenVersion, u.ID)
 }
 
 func (t tx) EraseUser(id int64) error {
@@ -60,7 +60,7 @@ func (t tx) EraseUser(id int64) error {
 		`DELETE FROM password_resets WHERE user_id = ?1`,
 		`DELETE FROM invites WHERE created_by = ?1`,
 		`UPDATE users SET username = '~' || id, password_hash = '', role = 'user', blocked = 0, deleted = 1, invited_by = NULL,
-			muted = '', ntfy_topic = '', ntfy_locale = '', token_version = token_version + 1 WHERE id = ?1`,
+			muted = '', ntfy_topic = '', ntfy_locale = '', onboarding = '', token_version = token_version + 1 WHERE id = ?1`,
 	} {
 		if err := t.exec(query, id); err != nil {
 			return err

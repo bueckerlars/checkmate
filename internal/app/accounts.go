@@ -64,13 +64,21 @@ func (a *App) Register(ctx context.Context, client, username, password, invite s
 				return
 			}
 		}
-		u = domain.User{Username: username, Role: domain.RoleUser, PasswordHash: hash, Rating: domain.StartRating, TokenVersion: 1}
+		u = domain.User{Username: username, Role: domain.RoleUser, PasswordHash: hash, Rating: domain.StartRating, Onboarding: domain.OnboardingFeatures, TokenVersion: 1}
 		if mode == domain.RegistrationSetup {
 			u.Role = domain.RoleAdmin
 		}
 		u.ID, err = tx.AddUser(u, i.CreatedBy)
 		return
 	})
+}
+
+// SetOnboarding remembers where the actor goes on with the introduction.
+func (a *App) SetOnboarding(ctx context.Context, actor Actor, step string) (domain.User, error) {
+	if err := domain.CheckOnboarding(step); err != nil {
+		return domain.User{}, err
+	}
+	return a.changeUser(ctx, actor, func(u *domain.User) { u.Onboarding = step })
 }
 
 // admit returns the registration mode and the used invite if they let someone in.

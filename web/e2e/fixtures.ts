@@ -52,6 +52,8 @@ export async function register(page: Page, username: string, path = '/register')
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Create account' }).click()
+  await page.getByRole('button', { name: 'Later' }).click()
+  await page.getByRole('button', { name: 'Don’t show again' }).click()
   await expect(page.getByRole('heading', { name: 'Who do you want to play?' })).toBeVisible()
 }
 

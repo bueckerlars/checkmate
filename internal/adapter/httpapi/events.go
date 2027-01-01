@@ -72,6 +72,17 @@ func setMuted(c *request) (any, error) {
 	return c.changedUser(c.app.SetMuted(c.r.Context(), c.actor, in.Kinds))
 }
 
+func setOnboarding(c *request) (any, error) {
+	in, err := decode[struct{ Step *string }](c)
+	if err != nil {
+		return nil, err
+	}
+	if in.Step == nil { // must not end the introduction by accident
+		return nil, domain.ErrInvalid
+	}
+	return c.changedUser(c.app.SetOnboarding(c.r.Context(), c.actor, *in.Step))
+}
+
 func (c *request) changedUser(u domain.User, err error) (any, error) { return c.toUser(u), err }
 
 func enableNtfy(c *request) (any, error) {

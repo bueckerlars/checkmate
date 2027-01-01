@@ -38,6 +38,7 @@ func New(a *app.App, secret []byte, config Config, frontend http.Handler) http.H
 	authed("GET /api/me/sessions", listDevices)
 	authed("DELETE /api/me/sessions", logoutOthers)
 	authed("DELETE /api/me/sessions/{id}", logoutDevice)
+	authed("PUT /api/me/onboarding", setOnboarding)
 	authed("PUT /api/me/muted", setMuted)
 	authed("GET /api/me/push", getPushKey)
 	authed("PUT /api/me/push", subscribe)

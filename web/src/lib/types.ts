@@ -4,6 +4,10 @@ export type Role = 'admin' | 'inviter' | 'user'
 export const noteKinds = ['challenge', 'accepted', 'turn', 'draw', 'end', 'chat', 'friend'] as const
 export type NoteKind = (typeof noteKinds)[number]
 
+/** The steps of the introduction for new users, in order. */
+export const onboardingSteps = ['features', 'notifications', 'style'] as const
+export type OnboardingStep = (typeof onboardingSteps)[number]
+
 export interface User {
   id: number
   username: string
@@ -13,6 +17,8 @@ export interface User {
   muted: NoteKind[]
   /** Where to subscribe with ntfy, empty while it is off. */
   ntfy: string
+  /** Next step of the introduction, empty once it is done. */
+  onboarding: OnboardingStep | ''
 }
 export interface Member {
   id: number
