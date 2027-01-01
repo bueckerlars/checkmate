@@ -431,6 +431,26 @@ func TestDeletedUserLosesRunningGames(t *testing.T) {
 	s.signup("bob") // the name is free again
 }
 
+func TestOnboarding(t *testing.T) {
+	s := newServer(t)
+	anna, _ := s.signup("anna")
+	step := func() any { return anna.call(200, "GET", "/status", nil)["user"].(obj)["onboarding"] }
+	if step() != "features" {
+		t.Errorf("a new user starts with %v", step())
+	}
+	anna.call(200, "PUT", "/me/onboarding", obj{"step": "style"})
+	anna.call(400, "PUT", "/me/onboarding", obj{"step": "other"})
+	anna.call(400, "PUT", "/me/onboarding", obj{})
+	anna.call(200, "PUT", "/me/muted", obj{"kinds": []string{"chat"}}) // other changes keep it
+	if step() != "style" {
+		t.Errorf("went on with %v", step())
+	}
+	anna.call(200, "PUT", "/me/onboarding", obj{"step": ""})
+	if step() != "" {
+		t.Errorf("still at %v", step())
+	}
+}
+
 func TestNotificationSettings(t *testing.T) {
 	s := newServer(t)
 	anna, _ := s.signup("anna")

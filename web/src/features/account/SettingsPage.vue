@@ -4,8 +4,6 @@ import type { Component } from 'vue'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
-import ChessPiece from '@/components/ChessPiece.vue'
-import ChoiceCell from '@/components/ChoiceCell.vue'
 import PlayerAvatar from '@/components/PlayerAvatar.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -19,14 +17,12 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { api, loadSession, logout } from '@/lib/api'
 import { useBusy } from '@/lib/busy'
-import { locale, t } from '@/lib/i18n'
-import { board, boards, pieces, pieceSets } from '@/lib/look'
+import { t } from '@/lib/i18n'
 import { session } from '@/lib/session'
-import { theme } from '@/lib/theme'
 import AdminSettings from './AdminSettings.vue'
+import AppearanceCard from './AppearanceCard.vue'
 import DevicesCard from './DevicesCard.vue'
 import InvitesCard from './InvitesCard.vue'
 import NotificationsCard from './NotificationsCard.vue'
@@ -75,7 +71,6 @@ watch(
   { immediate: true },
 )
 
-const themeChoice = theme.store
 const deleting = ref(false)
 const confirmation = ref('')
 
@@ -147,61 +142,7 @@ const [busy, deleteAccount] = useBusy(async () => {
             <Trash2 /> {{ t('deleteAccount') }}
           </button>
         </template>
-        <Card v-else-if="section === 'appearance'">
-          <CardContent class="grid gap-4">
-            <div class="flex items-center justify-between gap-4">
-              <Label for="language">{{ t('language') }}</Label>
-              <Select v-model="locale">
-                <SelectTrigger id="language" class="w-36"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="en">English</SelectItem>
-                  <SelectItem value="de">Deutsch</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div class="flex items-center justify-between gap-4">
-              <Label for="theme">{{ t('theme') }}</Label>
-              <Select v-model="themeChoice">
-                <SelectTrigger id="theme" class="w-36"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="auto">{{ t('system') }}</SelectItem>
-                  <SelectItem value="light">{{ t('light') }}</SelectItem>
-                  <SelectItem value="dark">{{ t('dark') }}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <fieldset>
-              <legend class="mb-2 text-sm font-medium">{{ t('boardLook') }}</legend>
-              <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <ChoiceCell v-for="b in boards" :key="b" v-model="board" name="board" :value="b">
-                  <span class="grid w-full gap-1.5 p-2" :data-board="b">
-                    <span class="grid grid-cols-2 overflow-hidden rounded-sm">
-                      <ChessPiece piece="king" color="black" class="look-square bg-board-light" />
-                      <ChessPiece piece="king" color="white" class="look-square bg-board-dark" />
-                    </span>
-                    {{ t(`board_${b}`) }}
-                  </span>
-                </ChoiceCell>
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend class="mb-2 text-sm font-medium">{{ t('pieceLook') }}</legend>
-              <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                <ChoiceCell v-for="(name, p) in pieceSets" :key="p" v-model="pieces" name="pieces" :value="p">
-                  <span class="grid w-full gap-1.5 p-2" :data-pieces="p">
-                    <span class="grid grid-cols-3 overflow-hidden rounded-sm">
-                      <ChessPiece piece="queen" color="white" class="look-square bg-board-dark" />
-                      <ChessPiece piece="knight" color="black" class="look-square bg-board-light" />
-                      <ChessPiece piece="pawn" color="white" class="look-square bg-board-dark" />
-                    </span>
-                    {{ name || t('classicPieces') }}
-                  </span>
-                </ChoiceCell>
-              </div>
-            </fieldset>
-            <p class="text-sm text-muted-foreground">{{ t('lookDevice') }}</p>
-          </CardContent>
-        </Card>
+        <AppearanceCard v-else-if="section === 'appearance'" />
         <template v-else-if="section === 'notifications'">
           <NotificationsCard />
         </template>
@@ -257,11 +198,6 @@ const [busy, deleteAccount] = useBusy(async () => {
 @reference '../../style.css';
 .settings-action {
   @apply flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm font-medium outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5;
-}
-.look-square {
-  @apply aspect-square;
-  background-image: var(--board-grain);
-  background-size: 400%;
 }
 .settings-action :deep(svg) {
   @apply size-4;

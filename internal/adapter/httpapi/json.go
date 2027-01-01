@@ -8,12 +8,13 @@ import (
 // The JSON format of the API; mirrored in web/src/lib/types.ts.
 
 type userJSON struct {
-	ID       int64       `json:"id"`
-	Username string      `json:"username"`
-	Role     domain.Role `json:"role"`
-	Rating   int         `json:"rating"`
-	Muted    []string    `json:"muted"`
-	Ntfy     string      `json:"ntfy"` // where to subscribe, empty while it is off
+	ID         int64       `json:"id"`
+	Username   string      `json:"username"`
+	Role       domain.Role `json:"role"`
+	Rating     int         `json:"rating"`
+	Muted      []string    `json:"muted"`
+	Ntfy       string      `json:"ntfy"`       // where to subscribe, empty while it is off
+	Onboarding string      `json:"onboarding"` // next step of the introduction, empty once it is done
 }
 
 // memberJSON is a user as admins see them.
@@ -121,7 +122,7 @@ func mapAll[In, Out any](in []In, convert func(In) Out) []Out {
 func same[T any](v T) T { return v }
 
 func (c *request) toUser(u domain.User) userJSON {
-	return userJSON{u.ID, u.Username, u.Role, u.Rating, mapAll(u.Muted, same), c.app.NtfyURL(u)}
+	return userJSON{u.ID, u.Username, u.Role, u.Rating, mapAll(u.Muted, same), c.app.NtfyURL(u), u.Onboarding}
 }
 
 func toMember(u domain.User) memberJSON {

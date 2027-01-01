@@ -12,7 +12,7 @@ import { controlText, myTurn, replay } from '@/lib/chess'
 import { t } from '@/lib/i18n'
 import { lobby } from '@/lib/live'
 import { session } from '@/lib/session'
-import type { Challenge } from '@/lib/types'
+import type { Challenge, User } from '@/lib/types'
 import GameCard from './GameCard.vue'
 import QuickStart from './QuickStart.vue'
 import { friends } from './newGame'
@@ -41,6 +41,10 @@ const [busy, answer] = useBusy(async (challenge: Challenge, accept: boolean) => 
   await router.push(`/games/${game}`)
 })
 
+const [ending, endOnboarding] = useBusy(async () => {
+  session.user = await api<User>('PUT', '/me/onboarding', { step: '' })
+})
+
 function details(c: Challenge) {
   // The color belongs to whoever sent it.
   const mine = c.color && (incoming(c) === (c.color === 'white') ? 'black' : 'white')
@@ -55,6 +59,22 @@ function details(c: Challenge) {
       ><RouterLink to="/games/new">{{ t('newGame') }}</RouterLink></Button
     >
   </PageHeader>
+  <section
+    v-if="session.user?.onboarding"
+    :aria-label="t('welcomeOpen')"
+    class="mb-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border bg-card p-4"
+  >
+    <div class="min-w-0 flex-1 basis-60">
+      <p class="font-medium">{{ t('welcomeOpen') }}</p>
+      <p class="text-sm text-muted-foreground">{{ t('welcomeOpenText') }}</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <Button as-child variant="outline"
+        ><RouterLink to="/welcome">{{ t('welcomeResume') }}</RouterLink></Button
+      >
+      <Button variant="ghost" :disabled="ending" @click="endOnboarding">{{ t('welcomeDismiss') }}</Button>
+    </div>
+  </section>
   <PageSkeleton v-if="!lobby" :rows="2" />
   <div
     v-else
