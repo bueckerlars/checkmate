@@ -317,8 +317,7 @@ export const en = {
   flip: 'Turn the board',
   draw: 'Plan with arrows',
   clearDrawing: 'Remove arrows',
-  drawHint:
-    'Tap a square or drag from one to another. Only you see it. With a mouse, use the right button at any time.',
+  drawHint: 'Tap a square or drag a legal move. Only you see it. With a mouse, use the right button at any time.',
   promote: 'Choose a piece',
   queen: 'Queen',
   rook: 'Rook',

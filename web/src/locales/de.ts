@@ -322,7 +322,7 @@ export const de: Messages = {
   draw: 'Mit Pfeilen planen',
   clearDrawing: 'Pfeile entfernen',
   drawHint:
-    'Tippe auf ein Feld oder zieh von einem zum anderen. Nur du siehst es. Mit der Maus geht es jederzeit per Rechtsklick.',
+    'Tippe auf ein Feld oder zieh einen legalen Zug. Nur du siehst es. Mit der Maus geht es jederzeit per Rechtsklick.',
   promote: 'Figur wählen',
   queen: 'Dame',
   rook: 'Turm',

@@ -1,4 +1,4 @@
-import { act, api, drag, expect, expectLast, friends, move, register, startGame, test } from './fixtures'
+import { act, api, drag, expect, expectLast, friends, move, register, square, startGame, test } from './fixtures'
 
 test('two friends play a game from the challenge to the analysis', async ({
   page,
@@ -370,6 +370,25 @@ test('arrows stay in a game without a limit', async ({ page, browser, baseURL, c
   await expect(arrows.locator('line')).toHaveCount(1)
   await expect(arrows.locator('path')).toHaveAttribute('d', /^M2.5,3.5V1.5H1.6/) // the knight goes up, then left
   await expect(other.locator('main .cg-shapes g[cgHash]')).toHaveCount(0)
+
+  // Arrows are only for legal moves, here also after the planned ones.
+  await drag(page, 'a2b4', 'white', 'right')
+  await page.getByRole('button', { name: 'Plan with arrows' }).click()
+  await drag(page, 'a2b4', 'white')
+  await expect(arrows).toHaveCount(2)
+  await drag(page, 'f3e5', 'white')
+  await expect(arrows).toHaveCount(3)
+  await drag(page, 'f3e5', 'white') // again, to remove it
+  await page.getByRole('button', { name: 'Plan with arrows' }).click()
+  await expect(arrows).toHaveCount(2)
+  await page.mouse.move(...(await square(page, 'c1', 'white')))
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.move(...(await square(page, 'g5', 'white')), { steps: 5 })
+  await expect(arrows).toHaveCount(3) // while drawing
+  await page.mouse.move(...(await square(page, 'g6', 'white')))
+  await expect(arrows).toHaveCount(2)
+  await page.mouse.up({ button: 'right' })
+  await expect(arrows).toHaveCount(2)
 
   await page.reload()
   await expect(arrows).toHaveCount(2)

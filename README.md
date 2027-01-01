@@ -27,7 +27,7 @@ Play in minutes or over days, then look at the game together with Stockfish.
 
 - Challenge friends with 1+0 to 30+0, your own time and increment, or **no limit at all**: everyone moves when they have time, even if the game takes weeks
 - Drag pieces or tap them, or type a move such as `Nf3`. Moves you enter during your opponent's turn are played as soon as it is yours.
-- **Plan with arrows** that only you can see, with the right mouse button or the pen button on a phone. In games without a limit they are still there tomorrow.
+- **Plan with arrows** that only you can see, with the right mouse button or the pen button on a phone. Only legal moves can be drawn, also those that follow from arrows already there. In games without a limit they are still there tomorrow.
 - Chat about the game. Every message remembers the position it was written at, and a click takes you back there.
 - Draw offers, rematches, threefold repetition, the 50-move rule and the rest of the rules
 

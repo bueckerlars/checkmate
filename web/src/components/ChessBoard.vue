@@ -7,6 +7,7 @@ import { useMutationObserver, useResizeObserver } from '@vueuse/core'
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { destinations, type Position } from '@/lib/chess'
 import { t } from '@/lib/i18n'
+import { planTargets } from '@/lib/plans'
 import type { Color } from '@/lib/types'
 
 const props = defineProps<{
@@ -60,6 +61,7 @@ onMounted(() => {
       eraseOnMovablePieceClick: !props.keep,
       shapes: shapes.value,
       autoShapes: props.hints ?? [],
+      defaultSnapToValidMove: false, // it knows only lines and knight jumps, not the piece
       onChange: (drawn) => (shapes.value = [...drawn]),
     },
   })
@@ -112,6 +114,31 @@ watch(shapes, (now) => {
 /** Shows the pieces as they were, after a move that was not made. */
 defineExpose({ reset: show })
 
+/** Where an arrow from here may end: on legal moves, and on drawn arrows to remove them. */
+function targetsFrom(from: Key) {
+  const arrows = shapes.value.flatMap(({ orig, dest }) => (dest ? [{ from: orig, to: dest }] : []))
+  const targets = planTargets(props.position.fen, arrows, from)
+  for (const arrow of arrows) if (arrow.from === from) targets.add(arrow.to)
+  return targets
+}
+
+/** Chessground neither shows nor keeps an arrow without a square under the mouse, so it gets none for illegal ones. */
+function limitArrow() {
+  // Runs after Chessground began to draw and before it first looks where the mouse is.
+  requestAnimationFrame(() => {
+    const arrow = board.value?.state.drawable.current
+    if (!arrow) return
+    const targets = targetsFrom(arrow.orig)
+    let under: Key | undefined
+    Object.defineProperty(arrow, 'mouseSq', {
+      get: () => (!arrow.dest || targets.has(arrow.dest) ? under : undefined),
+      set: (key?: Key) => {
+        under = key
+      },
+    })
+  })
+}
+
 // Fingers have no right button, so a layer above the board takes the taps while drawing.
 let drawnFrom: Key | undefined
 const keyAt = (event: PointerEvent) => board.value?.getKeyAtDomPos([event.clientX, event.clientY])
@@ -120,7 +147,7 @@ function startDrawing(event: PointerEvent) {
 }
 function endDrawing(event: PointerEvent) {
   const to = keyAt(event)
-  if (!drawnFrom || !to) return
+  if (!drawnFrom || !to || (to !== drawnFrom && !targetsFrom(drawnFrom).has(to))) return
   const shape: DrawShape = { orig: drawnFrom, dest: to === drawnFrom ? undefined : to, brush: 'green' }
   const others = shapes.value.filter((s) => s.orig !== shape.orig || s.dest !== shape.dest)
   shapes.value = others.length < shapes.value.length ? others : [...others, shape]
@@ -134,7 +161,7 @@ function endDrawing(event: PointerEvent) {
     :role="still ? undefined : 'group'"
     :aria-label="still ? undefined : t('board')"
   >
-    <div ref="element" class="size-full" :aria-hidden="still" />
+    <div ref="element" class="size-full" :aria-hidden="still" @mousedown.capture="limitArrow" />
     <div
       v-if="drawing"
       class="absolute inset-0 z-10 cursor-crosshair touch-none"
