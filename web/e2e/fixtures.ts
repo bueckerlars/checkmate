@@ -89,7 +89,7 @@ export async function startGame(page: Page, other: Page, otherId: number, settin
 }
 
 /** The middle of a square such as e4. */
-async function square(page: Page, name: string, side: 'white' | 'black') {
+export async function square(page: Page, name: string, side: 'white' | 'black') {
   const box = (await page.locator('main cg-board').boundingBox())!
   const [file, rank] = [name.charCodeAt(0) - 97, Number(name[1]) - 1]
   const [x, y] = side === 'white' ? [file, 7 - rank] : [7 - file, rank]
