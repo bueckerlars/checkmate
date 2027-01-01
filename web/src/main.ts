@@ -20,7 +20,10 @@ function report(error: unknown) {
 app.config.errorHandler = report
 
 // Service workers need HTTPS or localhost. The app works without one, but not with push notifications.
-if (import.meta.env.PROD) navigator.serviceWorker?.register('/sw.js').catch(console.error)
+// Vite only builds sw.js for production, its dev server has the source instead.
+navigator.serviceWorker
+  ?.register(import.meta.env.DEV ? '/sw/sw.ts' : '/sw.js', import.meta.env.DEV ? { type: 'module', scope: '/' } : {})
+  .catch(console.error)
 
 loadSession().then(
   () => app.use(router).mount('#app'),
